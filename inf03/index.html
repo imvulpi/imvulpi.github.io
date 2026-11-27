@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel analizy zbioru danych PHP</title>
+  <link rel="stylesheet" href="output.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#172033',
+              950: '#0b1120',
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+  <!-- Mandatory Load-JSON Gate Modal (Shown whenever no valid dataset is loaded or reopened) -->
+  <div id="jsonGateModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-7 space-y-5 my-auto">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base shrink-0">
+            PHP
+          </div>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white">
+              Wczytaj statystyki zbioru danych PHP (JSON)
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Wczytaj wygenerowany plik <code>php_function_stats.json</code>, aby rozpocząć analizę, albo pobierz gotowiec ze serwera.
+            </p>
+          </div>
+        </div>
+        <button id="closeGateBtn" type="button" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Zamknij
+        </button>
+      </div>
+
+      <!-- Source Reference Link -->
+      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+        <span class="text-slate-400">
+          Źródło archiwum zbioru danych: <span class="text-slate-200 font-medium">ee-informatyk.pl</span>
+        </span>
+        <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium break-all">
+          <span>https://ee-informatyk.pl/inf03-ee09/praktyka/</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+
+      <!-- Modal Status Message -->
+      <div id="gateErrorBox" class="hidden rounded-xl bg-rose-950/70 border border-rose-700/80 px-4 py-3 text-xs sm:text-sm text-rose-200"></div>
+
+      <!-- Drag-and-Drop & File Picker -->
+      <div id="dropZone" class="rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500/80 bg-slate-950/60 p-6 text-center transition cursor-pointer">
+        <input id="gateFileInput" type="file" accept=".json,application/json" class="hidden" />
+        <div class="mx-auto w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center mb-3">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </div>
+        <p class="text-sm font-semibold text-white">
+          Upuść <code class="text-indigo-300">php_function_stats.json</code> tutaj lub <span class="text-indigo-400 underline">wybierz plik</span>
+        </p>
+        <p class="text-xs text-slate-400 mt-1">
+          Oczekiwany JSON zawiera obiekty <code>funkcji</code> i/lub <code>słów kluczowych</code> oraz opcjonalnie <code>metadata</code> i <code>trendów</code>.
+        </p>
+      </div>
+
+      <!-- Fetch Local JSON Button -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <button id="gateFetchLocalBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Pobierz ./php_function_stats.json (HTTP)</span>
+        </button>
+
+        <button id="gateApplyPasteBtn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow">
+          <span>Wczytaj wklejony JSON</span>
+        </button>
+      </div>
+
+      <!-- Raw JSON Paste Box -->
+      <div class="space-y-1.5">
+        <label for="gatePasteTextarea" class="block text-xs font-medium text-slate-400">
+          Lub wklej bezpośrednio surową zawartość JSON
+        </label>
+        <textarea id="gatePasteTextarea" rows="5" placeholder='{"metadata": {...}, "trends_by_period": {...}, "functions": {...}, "keywords": {...}}' class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 p-3 text-xs font-mono text-slate-200 outline-none"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base">
+            PHP
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+              Eksplorator funkcji i słów kluczowych PHP
+            </h1>
+            <p id="datasetSubtitle" class="text-xs text-slate-400">
+              Oczekiwanie na zbiór danych JSON...
+            </p>
+          </div>
+          <span id="dataSourceBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+            Nie wczytano danych
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/80 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">
+            <span>ee-informatyk.pl</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+
+          <button id="openLoaderBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Wczytaj inny JSON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="statusBanner" class="hidden mt-3 px-4 py-2.5 rounded-xl text-xs sm:text-sm border flex items-center justify-between gap-3">
+        <span id="statusBannerText"></span>
+        <button id="dismissBannerBtn" type="button" class="text-current opacity-75 hover:opacity-100 font-semibold px-2 py-0.5 rounded-lg">
+          Ukryj
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard Content -->
+  <main id="dashboardMain" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Top Control Strip: Strict Category Isolation + Filtered vs. Overall Summary Switch -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs uppercase tracking-wider font-semibold text-indigo-400">
+            Izolowane kategorie
+          </span>
+          <span id="summaryModePill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            PODSUMOWANIE FILTROWANE
+          </span>
+        </div>
+        <h2 id="activeModeHeading" class="text-base sm:text-lg font-semibold text-white">
+          Analiza funkcji PHP
+        </h2>
+        <p id="activeModeDescription" class="text-xs sm:text-sm text-slate-400">
+          Tylko funkcje, wywołania w przestrzeniach nazw oraz znormalizowane wywołania obiektowe <code>mysqli_*</code>. Słowa kluczowe nigdy nie są mieszane z tym widokiem.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Filtered vs. Overall Switch -->
+        <div role="group" aria-label="Zakres podsumowania" class="inline-grid grid-cols-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <button id="scopeFilteredBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-slate-950 shadow">
+            Filtrowane
+          </button>
+          <button id="scopeOverallBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
+            Ogólne
+          </button>
+        </div>
+
+        <!-- Functions vs. Keywords Switch -->
+        <div role="tablist" aria-label="Kategoria analizy" class="inline-grid grid-cols-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <button id="modeFunctionsBtn" role="tab" aria-selected="true" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow">
+            <span>Funkcje</span>
+            <span id="funcCountPill" class="px-2 py-0.5 text-xs rounded-full bg-indigo-950/70 text-indigo-200">0</span>
+          </button>
+          <button id="modeKeywordsBtn" role="tab" aria-selected="false" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white">
+            <span>Słowa kluczowe</span>
+            <span id="kwCountPill" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300">0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div id="kpiFilesLabel" class="text-xs font-medium uppercase tracking-wider text-slate-400">Filtrowane pliki PHP</div>
+        <div id="kpiTotalFiles" class="mt-2 text-2xl sm:text-3xl font-bold text-white">0</div>
+        <div id="kpiMysqliNote" class="mt-1.5 text-xs text-slate-400">Fallback mysqli: —</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div id="kpiZipsLabel" class="text-xs font-medium uppercase tracking-wider text-slate-400">Filtrowane zestawy ZIP</div>
+        <div id="kpiTotalZips" class="mt-2 text-2xl sm:text-3xl font-bold text-white">0</div>
+        <div id="kpiExamBreakdown" class="mt-1.5 text-xs text-slate-400">Egzaminy: —</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div id="kpiSpanLabel" class="text-xs font-medium uppercase tracking-wider text-slate-400">Aktywny zakres dat</div>
+        <div id="kpiDateSpan" class="mt-2 text-xl sm:text-2xl font-bold text-white">—</div>
+        <div id="kpiPeriodsCount" class="mt-1.5 text-xs text-slate-400">0 okresów</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div id="kpiTopLabel" class="text-xs font-medium uppercase tracking-wider text-slate-400">Najwyższe pokrycie plików (filtrowane)</div>
+        <div id="kpiTopCoverage" class="mt-2 text-2xl sm:text-3xl font-bold text-indigo-400">0.0%</div>
+        <div id="kpiTopName" class="mt-1.5 text-xs text-slate-400 truncate">Brak elementów</div>
+      </div>
+    </section>
+
+    <!-- Compact Filter Bar: Date Range (From / To), Exam, Search & Sort -->
+    <section id="filterPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+        <div>
+          <label for="fromPeriodFilter" class="block text-xs font-medium text-slate-400 mb-1.5">
+            Okres od
+          </label>
+          <select id="fromPeriodFilter" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white outline-none">
+            <option value="MIN">Najstarszy</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="toPeriodFilter" class="block text-xs font-medium text-slate-400 mb-1.5">
+            Okres do
+          </label>
+          <select id="toPeriodFilter" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white outline-none">
+            <option value="MAX">Najnowszy</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="examFilter" class="block text-xs font-medium text-slate-400 mb-1.5">
+            Prefiks egzaminu
+          </label>
+          <select id="examFilter" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white outline-none">
+            <option value="ALL">Wszystkie egzaminy</option>
+            <option value="E.14">E.14</option>
+            <option value="EE.09">EE.09</option>
+            <option value="INF.03">INF.03</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="searchInput" class="block text-xs font-medium text-slate-400 mb-1.5">
+            Szukaj nazwy
+          </label>
+          <input id="searchInput" type="text" placeholder="np. mysqli_query, isset..." class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none" />
+        </div>
+
+        <div>
+          <label for="sortBySelect" class="block text-xs font-medium text-slate-400 mb-1.5">
+            Sortuj według
+          </label>
+          <select id="sortBySelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white outline-none">
+            <option value="calls">Liczba wywołań</option>
+            <option value="pctFiles">% plików PHP</option>
+            <option value="pctSets">% zestawów ZIP</option>
+            <option value="files">Liczba plików</option>
+            <option value="sets">Liczba zestawów ZIP</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col justify-end">
+          <button id="clearFiltersBtn" type="button" class="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Wyczyść filtry
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <span id="filterSummaryText">Wyświetlono 0 elementów</span>
+        <span id="scopeDenominatorNote" class="text-slate-500">Procenty używają mianownika zgodnego z aktywnym zakresem.</span>
+      </div>
+    </section>
+
+    <!-- ==========================================================================
+        Interactive Pie Chart Section (Calls or Files share across top items)
+        Drop inside <main> in your dashboard HTML and wire `renderPieChart(...)`.
+        ========================================================================== -->
+    <section id="pieChartSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h3 id="pieChartTitle" class="text-base font-semibold text-white">
+            Share Breakdown
+          </h3>
+          <p id="pieChartSubtitle" class="text-xs text-slate-400">
+            Hover or click a slice to highlight and inspect a function or keyword.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-grid grid-cols-3 p-0.5 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+            <button id="pieMetricCallsBtn" type="button" class="px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white">
+              Calls
+            </button>
+            <button id="pieMetricFilesBtn" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white">
+              Files
+            </button>
+            <button id="pieMetricSetsBtn" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white">
+              Sets
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- Responsive SVG Pie Chart -->
+        <div class="lg:col-span-5 bg-slate-950/70 rounded-xl border border-slate-800/90 p-4 flex flex-col items-center justify-center">
+          <svg id="pieSvgChart" viewBox="0 0 280 280" class="w-full max-w-[260px] h-auto overflow-visible"></svg>
+          <div id="pieCenterReadout" class="mt-2 text-center text-xs text-slate-400 min-h-[2.25rem]">
+            —
+          </div>
+        </div>
+
+        <!-- Interactive Legend + Staple Breadth Summary -->
+        <div class="lg:col-span-7 space-y-3">
+          <div id="pieLegendList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          <div id="pieStapleStrip" class="rounded-xl bg-slate-950/60 border border-slate-800/80 px-3.5 py-2.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================================
+        Likeliness to Appear (TL;DR) Summary Panel
+        Computes a weighted exam-likelihood score from:
+          - ZIP set breadth (% Sets)
+          - PHP file breadth (% Files)
+          - Consecutive recent period streak
+        Supports PL / EN and row selection.
+        ========================================================================== -->
+    <section id="likelinessTldrSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="tldrBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              TL;DR
+            </span>
+            <h3 id="tldrTitle" class="text-base font-semibold text-white">
+              Likeliness to Appear
+            </h3>
+          </div>
+          <p id="tldrSubtitle" class="text-xs text-slate-400 mt-1">
+            Weighted by ZIP set breadth (% Sets), PHP file coverage (% Files), and recent exam period streak.
+          </p>
+        </div>
+
+        <div id="tldrWeightsPill" class="text-xs font-mono text-slate-400 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          45% Sets • 35% Files • 20% Streak
+        </div>
+      </div>
+
+      <!-- Top Highlights Strip -->
+      <div id="tldrHighlightsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+      <!-- Fetch Pair Note (mysqli_fetch_array vs mysqli_fetch_assoc) -->
+      <div id="tldrFetchPairNote" class="rounded-xl bg-indigo-950/30 border border-indigo-500/25 px-3.5 py-2.5 text-xs text-slate-300 flex items-start gap-2"></div>
+
+      <!-- Ranked Likelihood List -->
+      <div id="tldrRankingList" class="divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden"></div>
+    </section>
+
+    <!-- Trend Chart & Expandable Trend Matrix (with "Show more..." & Obscure Selector) -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h3 id="trendChartTitle" class="text-base font-semibold text-white">
+            Wykres trendu w okresach
+          </h3>
+          <p id="trendChartSubtitle" class="text-xs text-slate-400">
+            Kliknij znaczniki, aby przełączać rysowane linie. Użyj opcji „Pokaż więcej...”, aby wyświetlić rzadsze pozycje w tabeli trendów.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="obscureTrendPicker" aria-label="Dodaj rzadszą funkcję lub słowo kluczowe do trendu" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 outline-none max-w-[210px]">
+            <option value="">+ Dodaj rzadszy element do wykresu...</option>
+          </select>
+
+          <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+            <button id="trendMetricPctBtn" type="button" class="px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white">
+              % plików okresu
+            </button>
+            <button id="trendMetricCallsBtn" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white">
+              Wywołania
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="trendSeriesChips" class="flex flex-wrap gap-2"></div>
+
+      <div class="relative w-full bg-slate-950/70 rounded-xl border border-slate-800/90 p-3 flex items-center justify-center">
+        <svg id="trendSvgChart" viewBox="0 0 880 250" class="w-full h-auto max-h-[280px] overflow-visible"></svg>
+      </div>
+
+      <!-- Expandable Trend Table Across Periods -->
+      <div class="space-y-2.5 pt-1">
+        <div class="flex items-center justify-between gap-2">
+          <span id="trendMatrixLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Zestawienie trendów w okresach (Top 6)
+          </span>
+          <button id="showMoreTrendsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">
+            <span>Pokaż więcej...</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/50">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="trendMatrixHead" class="bg-slate-950 border-b border-slate-800 text-slate-400 uppercase tracking-wider"></thead>
+            <tbody id="trendMatrixBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div class="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden min-w-0">
+        <div class="px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+          <h3 id="tableHeading" class="text-base font-semibold text-white">
+            Ranking funkcji PHP
+          </h3>
+          <span id="tableClickHint" class="text-xs text-slate-400">Kliknij wiersz, aby przejrzeć zestawy i pliki</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-950/50 text-[11px] font-semibold uppercase tracking-tight text-slate-400">
+                <th class="py-2.5 px-2 w-8">#</th>
+                <th id="nameColumnHeader" class="py-2.5 px-2">Funkcja</th>
+                <th id="colCallsHeader" data-sort-key="calls" role="button" tabindex="0" class="py-2.5 px-1.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-white transition">Wywołania</th>
+                <th id="colFilesHeader" data-sort-key="files" role="button" tabindex="0" class="py-2.5 px-1.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-white transition">Pliki</th>
+                <th id="colSetsHeader" data-sort-key="sets" role="button" tabindex="0" class="py-2.5 px-1.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-white transition">Zestawy</th>
+                <th id="colPctFilesHeader" data-sort-key="pctFiles" role="button" tabindex="0" class="py-2.5 px-1.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-white transition">% plików</th>
+                <th id="colPctSetsHeader" data-sort-key="pctSets" role="button" tabindex="0" class="py-2.5 px-1.5 text-right whitespace-nowrap cursor-pointer select-none hover:text-white transition">% zestawów</th>
+              </tr>
+            </thead>
+            <tbody id="rankingsTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Drill-Down Inspector Panel: Shows ZIP sets, ee-informatyk.pl links & .php file sources -->
+      <aside id="detailInspector" class="xl:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+        <div class="border-b border-slate-800 pb-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="detailKindBadge" class="px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              FUNKCJA
+            </span>
+            <span id="detailCoverageBadge" class="text-xs text-slate-400"></span>
+          </div>
+          <h3 id="detailItemName" class="text-xl font-bold font-mono text-white mt-1.5 break-all">
+            Wybierz element
+          </h3>
+          <p id="detailSummaryLine" class="text-xs text-slate-400 mt-0.5">
+            Wybierz dowolną funkcję lub słowo kluczowe, aby zobaczyć zestawy ZIP, linki do ee-informatyk.pl oraz wystąpienia w plikach `.php`.
+          </p>
+        </div>
+
+        <div id="detailSetsContainer" class="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+          <div id="detailEmptyPlaceholder" class="text-sm text-slate-400 py-8 text-center">
+            Nie wybrano elementu.
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-900 bg-slate-950 py-5 text-center text-xs text-slate-500 space-y-1">
+    <div>Eksplorator funkcji i słów kluczowych PHP &bull; Funkcje i słowa kluczowe są ściśle odizolowane.</div>
+    <div>
+      Odnośnik do archiwum:
+      <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-indigo-300 underline">
+        https://ee-informatyk.pl/inf03-ee09/praktyka/
+      </a>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. Constants, External URL Helper & State (NO SAMPLE DATA)
+    // =========================================================================
+    const EE_INFORMATYK_BASE_URL = "https://ee-informatyk.pl/inf03-ee09/praktyka/";
+
+    const SERIES_COLORS = [
+      "#818cf8", // indigo-400
+      "#34d399", // emerald-400
+      "#fbbf24", // amber-400
+      "#f472b6", // pink-400
+      "#38bdf8", // sky-400
+      "#c084fc", // purple-400
+    ];
+
+    function buildEeInformatykUrl(zipName) {
+      const baseName = String(zipName || "").split("/").pop().split("\\").pop();
+      const slug = baseName.replace(/\.zip$/i, "");
+      return `${EE_INFORMATYK_BASE_URL}${encodeURIComponent(slug)}`;
+    }
+
+    const state = {
+      dataset: null, // Strictly null until valid JSON is loaded by user
+      sourceLabel: "",
+      activeMode: "functions", // "functions" | "keywords"
+      summaryScope: "filtered", // "filtered" | "overall"
+      trendMetric: "pct", // "pct" | "calls"
+      trendLimit: 6, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
+      search: "",
+      fromPeriod: "MIN",
+      toPeriod: "MAX",
+      exam: "ALL",
+      sortBy: "calls", // "calls" | "pctFiles" | "pctSets" | "files" | "sets"
+      selectedItemName: null,
+      activeTrendSeries: [],
+    };
+
+    // =========================================================================
+    // 2. Modal & Notification Helpers
+    // =========================================================================
+    function openJsonModal(errorMessage = "") {
+      const modal = document.getElementById("jsonGateModal");
+      const closeBtn = document.getElementById("closeGateBtn");
+      modal.classList.remove("hidden");
+      if (state.dataset) {
+        closeBtn.classList.remove("hidden");
+      } else {
+        closeBtn.classList.add("hidden");
+      }
+      if (errorMessage) {
+        setGateError(errorMessage);
+      } else {
+        clearGateError();
+      }
+    }
+
+    function closeJsonModal() {
+      if (!state.dataset) return;
+      document.getElementById("jsonGateModal").classList.add("hidden");
+      clearGateError();
+    }
+
+    function setGateError(msg) {
+      const box = document.getElementById("gateErrorBox");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function clearGateError() {
+      const box = document.getElementById("gateErrorBox");
+      box.textContent = "";
+      box.classList.add("hidden");
+    }
+
+    function showStatusBanner(message, type = "info") {
+      const banner = document.getElementById("statusBanner");
+      const text = document.getElementById("statusBannerText");
+      banner.classList.remove(
+        "hidden",
+        "bg-emerald-950/70", "border-emerald-700", "text-emerald-200",
+        "bg-rose-950/70", "border-rose-700", "text-rose-200",
+        "bg-indigo-950/70", "border-indigo-700", "text-indigo-200"
+      );
+      if (type === "success") {
+        banner.classList.add("bg-emerald-950/70", "border-emerald-700", "text-emerald-200");
+      } else if (type === "error") {
+        banner.classList.add("bg-rose-950/70", "border-rose-700", "text-rose-200");
+      } else {
+        banner.classList.add("bg-indigo-950/70", "border-indigo-700", "text-indigo-200");
+      }
+      text.textContent = message;
+    }
+
+    function hideStatusBanner() {
+      document.getElementById("statusBanner").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 3. JSON Validation & Ingestion (Strict Schema Check)
+    // =========================================================================
+    function validateAndLoadDataset(parsed, sourceName) {
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Główny element JSON musi być obiektem.");
+      }
+
+      const hasFunctions = parsed.functions && typeof parsed.functions === "object" && !Array.isArray(parsed.functions);
+      const hasKeywords = parsed.keywords && typeof parsed.keywords === "object" && !Array.isArray(parsed.keywords);
+
+      if (!hasFunctions && !hasKeywords) {
+        throw new Error("Nieprawidłowy schemat: JSON musi zawierać obiekt 'functions' i/lub obiekt 'keywords'.");
+      }
+
+      state.dataset = {
+        metadata: parsed.metadata && typeof parsed.metadata === "object" ? parsed.metadata : {},
+        trends_by_period:
+          parsed.trends_by_period && typeof parsed.trends_by_period === "object"
+            ? parsed.trends_by_period
+            : { functions: {}, keywords: {} },
+        functions: hasFunctions ? parsed.functions : {},
+        keywords: hasKeywords ? parsed.keywords : {},
+      };
+      state.sourceLabel = sourceName;
+      state.search = "";
+      state.fromPeriod = "MIN";
+      state.toPeriod = "MAX";
+      state.exam = "ALL";
+      state.sortBy = "calls";
+      state.trendLimit = 6;
+      state.selectedItemName = null;
+      state.activeTrendSeries = [];
+
+      document.getElementById("searchInput").value = "";
+      document.getElementById("examFilter").value = "ALL";
+      document.getElementById("sortBySelect").value = "calls";
+
+      if (state.activeMode === "functions" && !hasFunctions && hasKeywords) {
+        state.activeMode = "keywords";
+      } else if (state.activeMode === "keywords" && !hasKeywords && hasFunctions) {
+        state.activeMode = "functions";
+      }
+
+      document.getElementById("jsonGateModal").classList.add("hidden");
+      clearGateError();
+      renderAll();
+      showStatusBanner(`Wczytano „${sourceName}” (${Object.keys(state.dataset.functions).length} funkcji, ${Object.keys(state.dataset.keywords).length} słów kluczowych).`, "success");
+    }
+
+    function handleJsonText(rawText, sourceName) {
+      try {
+        const parsed = JSON.parse(rawText);
+        validateAndLoadDataset(parsed, sourceName);
+      } catch (err) {
+        const msg = `Nie udało się wczytać „${sourceName}”: ${err.message}`;
+        if (!state.dataset || !document.getElementById("jsonGateModal").classList.contains("hidden")) {
+          setGateError(msg);
+        } else {
+          showStatusBanner(msg, "error");
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. Filter, Scope & Aggregation Helpers
+    // =========================================================================
+    function getZipMetaMap() {
+      const map = new Map();
+      const metaZips = state.dataset?.metadata?.zip_sets || {};
+      for (const [zipName, zMeta] of Object.entries(metaZips)) {
+        map.set(zipName, { zip_name: zipName, ...zMeta });
+      }
+      for (const bucketKey of ["functions", "keywords"]) {
+        const bucket = state.dataset?.[bucketKey] || {};
+        for (const item of Object.values(bucket)) {
+          for (const [zipName, zOcc] of Object.entries(item.zip_sets || {})) {
+            if (!map.has(zipName)) {
+              const period = zOcc.period || null;
+              const year = period && /^\d{4}-\d{2}$/.test(period) ? Number(period.slice(0, 4)) : null;
+              map.set(zipName, {
+                zip_name: zipName,
+                period,
+                year,
+                set_number: zOcc.set_number || null,
+                exam_code: zOcc.exam_code || null,
+                php_file_count: null,
+              });
+            }
+          }
+        }
+      }
+      return map;
+    }
+
+    function getAllPeriods() {
+      const periods = new Set();
+      for (const z of getZipMetaMap().values()) {
+        if (z.period && /^\d{4}-\d{2}$/.test(z.period)) periods.add(z.period);
+      }
+      const trendPeriods = Object.keys(state.dataset?.trends_by_period?.[state.activeMode] || {});
+      for (const p of trendPeriods) {
+        if (/^\d{4}-\d{2}$/.test(p)) periods.add(p);
+      }
+      return Array.from(periods).sort();
+    }
+
+    function isPeriodInRange(period) {
+      const fromP = state.fromPeriod === "MIN" ? null : state.fromPeriod;
+      const toP = state.toPeriod === "MAX" ? null : state.toPeriod;
+      if (!fromP && !toP) return true;
+      if (!period) return false;
+      if (fromP && period < fromP) return false;
+      if (toP && period > toP) return false;
+      return true;
+    }
+
+    function hasActiveScopeFilters() {
+      return state.fromPeriod !== "MIN" || state.toPeriod !== "MAX" || state.exam !== "ALL";
+    }
+
+    function matchesActiveScope(zData, zipName) {
+      if (state.summaryScope === "overall") return true;
+      const metaFallback = getZipMetaMap().get(zipName) || {};
+      const period = zData?.period || metaFallback.period || null;
+      const exam = (zData?.exam_code || metaFallback.exam_code || "").toUpperCase();
+
+      if (!isPeriodInRange(period)) return false;
+      if (state.exam !== "ALL" && exam !== state.exam) return false;
+      return true;
+    }
+
+    function getScopeDenominators() {
+      const zipMap = getZipMetaMap();
+      const meta = state.dataset?.metadata || {};
+      const useOverall = state.summaryScope === "overall" || !hasActiveScopeFilters();
+
+      if (useOverall) {
+        return {
+          totalFiles: Number(meta.total_php_files || Array.from(zipMap.values()).reduce((s, z) => s + Number(z.php_file_count || 0), 0)),
+          totalZips: Number(meta.total_zip_sets || zipMap.size),
+          activePeriods: getAllPeriods(),
+        };
+      }
+
+      let matchingFiles = 0;
+      let matchingZips = 0;
+      const activePeriodsSet = new Set();
+
+      for (const [zipName, zMeta] of zipMap.entries()) {
+        if (matchesActiveScope(zMeta, zipName)) {
+          matchingZips += 1;
+          matchingFiles += Number(zMeta.php_file_count || 0);
+          if (zMeta.period) activePeriodsSet.add(zMeta.period);
+        }
+      }
+
+      return {
+        totalFiles: matchingFiles,
+        totalZips: matchingZips,
+        activePeriods: Array.from(activePeriodsSet).sort(),
+      };
+    }
+
+    function getActiveBucketItems() {
+      if (!state.dataset) return [];
+      const raw = state.dataset[state.activeMode] || {};
+      const useOverall = state.summaryScope === "overall";
+      const hasScope = !useOverall && hasActiveScopeFilters();
+      const { totalFiles, totalZips } = getScopeDenominators();
+
+      return Object.entries(raw).map(([name, entry]) => {
+        const zipSets = entry.zip_sets || {};
+        const matchingZipEntries = Object.entries(zipSets).filter(([zipName, zData]) =>
+          matchesActiveScope(zData, zipName)
+        );
+
+        let calls = Number(entry.total_calls || 0);
+        let fileCount = Number(entry.file_count || 0);
+        let setsCount = Object.keys(zipSets).length;
+
+        if (hasScope) {
+          calls = matchingZipEntries.reduce((sum, [, z]) => sum + Number(z.calls || 0), 0);
+          fileCount = matchingZipEntries.reduce((sum, [, z]) => {
+            if (typeof z.file_count === "number") return sum + z.file_count;
+            return sum + Object.keys(z.files || {}).length;
+          }, 0);
+          setsCount = matchingZipEntries.length;
+        }
+
+        const pctOfFiles =
+          !hasScope && typeof entry.pct_of_php_files === "number"
+            ? entry.pct_of_php_files
+            : totalFiles > 0
+              ? Number(((fileCount / totalFiles) * 100).toFixed(2))
+              : 0;
+
+        const pctOfSets = totalZips > 0 ? Number(((setsCount / totalZips) * 100).toFixed(2)) : 0;
+
+        return {
+          name,
+          calls,
+          fileCount,
+          setsCount,
+          pctOfFiles,
+          pctOfSets,
+          rawEntry: entry,
+          matchingZipEntries,
+        };
+      });
+    }
+
+    function getFilteredAndSortedItems() {
+      const q = state.search.trim().toLowerCase();
+      const hasScope = state.summaryScope === "filtered" && hasActiveScopeFilters();
+
+      const items = getActiveBucketItems().filter((item) => {
+        if (q && !item.name.toLowerCase().includes(q)) return false;
+        if (hasScope && item.calls === 0 && item.setsCount === 0) return false;
+        return true;
+      });
+
+      items.sort((a, b) => {
+        if (state.sortBy === "pctFiles") {
+          return b.pctOfFiles - a.pctOfFiles || b.calls - a.calls || a.name.localeCompare(b.name);
+        }
+        if (state.sortBy === "pctSets") {
+          return b.pctOfSets - a.pctOfSets || b.calls - a.calls || a.name.localeCompare(b.name);
+        }
+        if (state.sortBy === "files") {
+          return b.fileCount - a.fileCount || b.calls - a.calls || a.name.localeCompare(b.name);
+        }
+        if (state.sortBy === "sets") {
+          return b.setsCount - a.setsCount || b.calls - a.calls || a.name.localeCompare(b.name);
+        }
+        return b.calls - a.calls || b.pctOfFiles - a.pctOfFiles || a.name.localeCompare(b.name);
+      });
+
+      return items;
+    }
+
+    // =========================================================================
+    // 5. Rendering Functions
+    // =========================================================================
+    function syncPeriodRangeSelects() {
+      const fromSelect = document.getElementById("fromPeriodFilter");
+      const toSelect = document.getElementById("toPeriodFilter");
+      const periods = getAllPeriods();
+
+      const prevFrom = state.fromPeriod;
+      const prevTo = state.toPeriod;
+
+      fromSelect.innerHTML = `<option value="MIN">Najstarszy (${periods[0] || "—"})</option>`;
+      toSelect.innerHTML = `<option value="MAX">Najnowszy (${periods[periods.length - 1] || "—"})</option>`;
+
+      for (const p of periods) {
+        const optFrom = document.createElement("option");
+        optFrom.value = p;
+        optFrom.textContent = p;
+        fromSelect.appendChild(optFrom);
+
+        const optTo = document.createElement("option");
+        optTo.value = p;
+        optTo.textContent = p;
+        toSelect.appendChild(optTo);
+      }
+
+      if (prevFrom !== "MIN" && periods.includes(prevFrom)) {
+        fromSelect.value = prevFrom;
+      } else {
+        state.fromPeriod = "MIN";
+        fromSelect.value = "MIN";
+      }
+
+      if (prevTo !== "MAX" && periods.includes(prevTo)) {
+        toSelect.value = prevTo;
+      } else {
+        state.toPeriod = "MAX";
+        toSelect.value = "MAX";
+      }
+
+      // Ensure From <= To
+      if (state.fromPeriod !== "MIN" && state.toPeriod !== "MAX" && state.fromPeriod > state.toPeriod) {
+        state.toPeriod = state.fromPeriod;
+        toSelect.value = state.toPeriod;
+      }
+    }
+
+    function formatPeriodCount(count) {
+      if (count === 1) return "1 okres";
+      const mod10 = count % 10;
+      const mod100 = count % 100;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+        return `${count} okresy`;
+      }
+      return `${count} okresów`;
+    }
+
+    function renderHeaderAndMode() {
+      if (!state.dataset) {
+        document.getElementById("datasetSubtitle").textContent = "Oczekiwanie na zbiór danych JSON...";
+        document.getElementById("dataSourceBadge").textContent = "Nie wczytano danych";
+        return;
+      }
+
+      const meta = state.dataset.metadata || {};
+      const funcCount = Object.keys(state.dataset.functions || {}).length;
+      const kwCount = Object.keys(state.dataset.keywords || {}).length;
+
+      document.getElementById("dataSourceBadge").textContent = state.sourceLabel;
+      document.getElementById("datasetSubtitle").textContent =
+        `Zbiór danych: ${meta.dataset_dir || "JSON"} • Ogółem: ${meta.total_php_files ?? 0} plików PHP w ${meta.total_zip_sets ?? getZipMetaMap().size} zestawach ZIP`;
+
+      document.getElementById("funcCountPill").textContent = funcCount;
+      document.getElementById("kwCountPill").textContent = kwCount;
+
+      const isFiltered = state.summaryScope === "filtered";
+      const scopePill = document.getElementById("summaryModePill");
+      const filteredBtn = document.getElementById("scopeFilteredBtn");
+      const overallBtn = document.getElementById("scopeOverallBtn");
+      const filterPanel = document.getElementById("filterPanel");
+
+      if (isFiltered) {
+        scopePill.textContent = "PODSUMOWANIE FILTROWANE";
+        scopePill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30";
+        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-slate-950 shadow";
+        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white";
+        filterPanel.classList.remove("opacity-60");
+      } else {
+        scopePill.textContent = "CAŁY ZBIÓR DANYCH";
+        scopePill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30";
+        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-slate-950 shadow";
+        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white";
+        filterPanel.classList.add("opacity-60");
+      }
+
+      const isFunc = state.activeMode === "functions";
+      const funcBtn = document.getElementById("modeFunctionsBtn");
+      const kwBtn = document.getElementById("modeKeywordsBtn");
+
+      funcBtn.setAttribute("aria-selected", String(isFunc));
+      kwBtn.setAttribute("aria-selected", String(!isFunc));
+
+      if (isFunc) {
+        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow";
+        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
+        document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
+        document.getElementById("activeModeDescription").innerHTML =
+          "Tylko funkcje, wywołania w przestrzeniach nazw oraz znormalizowane wywołania obiektowe <code>mysqli_*</code>. Słowa kluczowe nigdy nie są mieszane z tym widokiem.";
+        document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
+        document.getElementById("nameColumnHeader").textContent = "Funkcja";
+      } else {
+        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-600 text-white shadow";
+        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
+        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych PHP (osobna kategoria)";
+        document.getElementById("activeModeDescription").innerHTML =
+          "Konstrukcje językowe i słowa kluczowe z <code>PHP_KEYWORDS</code> śledzone niezależnie od wywołań funkcji.";
+        document.getElementById("tableHeading").textContent = "Ranking słów kluczowych PHP";
+        document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe";
+      }
+    }
+
+    function renderKPIs(filteredItems) {
+      const meta = state.dataset?.metadata || {};
+      const zipMap = getZipMetaMap();
+      const isFiltered = state.summaryScope === "filtered" && hasActiveScopeFilters();
+      const { totalFiles, totalZips, activePeriods } = getScopeDenominators();
+      const allPeriods = getAllPeriods();
+
+      document.getElementById("kpiFilesLabel").textContent = isFiltered ? "Pasujące pliki PHP" : "Łącznie plików PHP";
+      document.getElementById("kpiZipsLabel").textContent = isFiltered ? "Pasujące zestawy ZIP" : "Łącznie zestawów ZIP";
+      document.getElementById("kpiSpanLabel").textContent = isFiltered ? "Filtrowany zakres dat" : "Pełny zakres zbioru";
+      document.getElementById("kpiTopLabel").textContent = isFiltered ? "Najwyższe pokrycie plików (filtrowane)" : "Najwyższe pokrycie plików (ogółem)";
+
+      document.getElementById("kpiTotalFiles").textContent = totalFiles;
+      document.getElementById("kpiMysqliNote").textContent =
+        typeof meta.assume_mysqli_in_file === "boolean"
+          ? `Fallback plików mysqli: ${meta.assume_mysqli_in_file ? "Włączony" : "Wyłączony"}`
+          : "Fallback plików mysqli: —";
+
+      document.getElementById("kpiTotalZips").textContent = totalZips;
+
+      const examCounts = {};
+      for (const [zipName, z] of zipMap.entries()) {
+        if (matchesActiveScope(z, zipName) && z.exam_code) {
+          examCounts[z.exam_code] = (examCounts[z.exam_code] || 0) + 1;
+        }
+      }
+      const examText = Object.entries(examCounts)
+        .map(([code, cnt]) => `${code}: ${cnt}`)
+        .join(" • ");
+      document.getElementById("kpiExamBreakdown").textContent = examText || "Brak metadanych prefiksu egzaminu";
+
+      const spanPeriods = isFiltered ? activePeriods : allPeriods;
+      if (spanPeriods.length > 0) {
+        document.getElementById("kpiDateSpan").textContent =
+          spanPeriods.length === 1 ? spanPeriods[0] : `${spanPeriods[0]} → ${spanPeriods[spanPeriods.length - 1]}`;
+        document.getElementById("kpiPeriodsCount").textContent = formatPeriodCount(spanPeriods.length);
+      } else {
+        document.getElementById("kpiDateSpan").textContent = "Brak dat";
+        document.getElementById("kpiPeriodsCount").textContent = "0 okresów";
+      }
+
+      if (filteredItems.length > 0) {
+        const top = filteredItems[0];
+        document.getElementById("kpiTopCoverage").textContent = `${top.pctOfFiles.toFixed(1)}%`;
+        document.getElementById("kpiTopName").textContent = `${top.name} (${top.pctOfSets.toFixed(1)}% zestawów)`;
+      } else {
+        document.getElementById("kpiTopCoverage").textContent = "0.0%";
+        document.getElementById("kpiTopName").textContent = "Brak pasujących elementów";
+      }
+    }
+
+    function getVisibleTrendPeriods() {
+      const periods = getAllPeriods();
+      if (state.summaryScope === "overall" || !hasActiveScopeFilters()) {
+        return periods;
+      }
+      return periods.filter((p) => isPeriodInRange(p));
+    }
+
+    function getTrendValueForPeriod(name, period) {
+      const entry = state.dataset?.[state.activeMode]?.[name];
+      const zipMap = getZipMetaMap();
+
+      let periodTotalFiles = 0;
+      for (const [zipName, z] of zipMap.entries()) {
+        if (z.period === period && (state.exam === "ALL" || state.summaryScope === "overall" || (z.exam_code || "").toUpperCase() === state.exam)) {
+          periodTotalFiles += Number(z.php_file_count || 0);
+        }
+      }
+
+      let calls = 0;
+      let filesWithItem = 0;
+      for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
+        const zMeta = zipMap.get(zipName) || {};
+        const zPeriod = zOcc.period || zMeta.period;
+        const zExam = (zOcc.exam_code || zMeta.exam_code || "").toUpperCase();
+        if (zPeriod === period && (state.exam === "ALL" || state.summaryScope === "overall" || zExam === state.exam)) {
+          calls += Number(zOcc.calls || 0);
+          filesWithItem += typeof zOcc.file_count === "number"
+            ? zOcc.file_count
+            : Object.keys(zOcc.files || {}).length;
+        }
+      }
+
+      if (state.trendMetric === "calls") return calls;
+      if (periodTotalFiles > 0) {
+        return Number(((filesWithItem / periodTotalFiles) * 100).toFixed(2));
+      }
+
+      const trendItem = state.dataset?.trends_by_period?.[state.activeMode]?.[period]?.items?.[name];
+      return trendItem ? Number(trendItem.pct_of_period_files || 0) : 0;
+    }
+
+    function ensureTrendSeriesSelection(filteredItems) {
+      const available = new Set(Object.keys(state.dataset?.[state.activeMode] || {}));
+      state.activeTrendSeries = state.activeTrendSeries.filter((n) => available.has(n));
+
+      if (state.activeTrendSeries.length === 0) {
+        state.activeTrendSeries = filteredItems.slice(0, 4).map((i) => i.name);
+      }
+    }
+
+    function toggleTrendSeries(name) {
+      const idx = state.activeTrendSeries.indexOf(name);
+      if (idx >= 0) {
+        if (state.activeTrendSeries.length > 1) {
+          state.activeTrendSeries.splice(idx, 1);
+        }
+      } else {
+        if (state.activeTrendSeries.length >= 6) {
+          state.activeTrendSeries.shift();
+        }
+        state.activeTrendSeries.push(name);
+      }
+      renderTrendSection();
+    }
+
+    function renderTrendSection(filteredItems) {
+      const chipsContainer = document.getElementById("trendSeriesChips");
+      const svg = document.getElementById("trendSvgChart");
+      const picker = document.getElementById("obscureTrendPicker");
+      const isFunc = state.activeMode === "functions";
+      const modeLabel = isFunc ? "Funkcje PHP" : "Słowa kluczowe PHP";
+      const modeLowerLabel = isFunc ? "funkcji" : "słów kluczowych";
+      const metricLabel = state.trendMetric === "pct" ? "% plików PHP w okresie" : "Wywołania";
+
+      document.getElementById("trendChartTitle").textContent = `Trend: ${modeLabel} (${metricLabel})`;
+
+      const pctBtn = document.getElementById("trendMetricPctBtn");
+      const callsBtn = document.getElementById("trendMetricCallsBtn");
+      if (state.trendMetric === "pct") {
+        pctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
+        callsBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
+      } else {
+        callsBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
+        pctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
+      }
+
+      // Populate obscure item selector (sorted alphabetically so obscure/rare ones are easy to find)
+      const allBucketNames = Object.keys(state.dataset?.[state.activeMode] || {}).sort((a, b) => a.localeCompare(b));
+      picker.innerHTML = `<option value="">+ Wybierz rzadszą ${isFunc ? "funkcję" : "słowo kluczowe"}...</option>`;
+      for (const n of allBucketNames) {
+        const opt = document.createElement("option");
+        opt.value = n;
+        opt.textContent = n;
+        picker.appendChild(opt);
+      }
+
+      const chipCandidates = Array.from(
+        new Set([
+          ...state.activeTrendSeries,
+          ...(filteredItems || []).slice(0, 6).map((i) => i.name),
+        ])
+      ).slice(0, 8);
+
+      chipsContainer.innerHTML = "";
+      chipCandidates.forEach((name) => {
+        const activeIdx = state.activeTrendSeries.indexOf(name);
+        const isActive = activeIdx >= 0;
+        const color = isActive ? SERIES_COLORS[activeIdx % SERIES_COLORS.length] : "#64748b";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isActive
+          ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white border border-slate-600 transition"
+          : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200 transition";
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span><span>${escapeHtml(name)}</span>`;
+        btn.addEventListener("click", () => toggleTrendSeries(name));
+        chipsContainer.appendChild(btn);
+      });
+
+      const periods = getVisibleTrendPeriods();
+      if (periods.length === 0 || state.activeTrendSeries.length === 0) {
+        svg.innerHTML = `<text x="440" y="130" text-anchor="middle" fill="#94a3b8" font-size="14">Brak danych trendu dla okresów w aktywnym zakresie.</text>`;
+      } else {
+        const width = 880;
+        const height = 250;
+        const padLeft = 52;
+        const padRight = 22;
+        const padTop = 18;
+        const padBottom = 38;
+        const plotW = width - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        const allValues = [];
+        for (const name of state.activeTrendSeries) {
+          for (const p of periods) {
+            allValues.push(getTrendValueForPeriod(name, p));
+          }
+        }
+        const maxVal = state.trendMetric === "pct" ? 100 : Math.max(5, ...allValues);
+
+        const xAt = (idx) => {
+          if (periods.length === 1) return padLeft + plotW / 2;
+          return padLeft + (idx / (periods.length - 1)) * plotW;
+        };
+        const yAt = (val) => {
+          const clamped = Math.max(0, Math.min(maxVal, Number(val || 0)));
+          return padTop + plotH - (clamped / maxVal) * plotH;
+        };
+
+        const parts = [];
+        const ticks = state.trendMetric === "pct" ? [0, 25, 50, 75, 100] : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
+
+        ticks.forEach((t) => {
+          const y = yAt(t);
+          const label = state.trendMetric === "pct" ? `${t}%` : `${t}`;
+          parts.push(`<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#1e293b" stroke-dasharray="4 4" />`);
+          parts.push(`<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${label}</text>`);
+        });
+
+        periods.forEach((p, idx) => {
+          const x = xAt(idx);
+          const showLabel = periods.length <= 10 || idx % 2 === 0 || idx === periods.length - 1;
+          if (showLabel) {
+            parts.push(`<text x="${x}" y="${height - 12}" text-anchor="middle" fill="#94a3b8" font-size="11">${escapeHtml(p)}</text>`);
+          }
+        });
+
+        state.activeTrendSeries.forEach((name, sIdx) => {
+          const color = SERIES_COLORS[sIdx % SERIES_COLORS.length];
+          const pts = periods.map((p, idx) => {
+            const val = getTrendValueForPeriod(name, p);
+            return { x: xAt(idx), y: yAt(val), val, period: p };
+          });
+
+          const pathD = pts
+            .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+            .join(" ");
+
+          parts.push(`<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`);
+          pts.forEach((pt) => {
+            const unit = state.trendMetric === "pct" ? "% plików w okresie" : " wywołań";
+            parts.push(
+              `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" fill="${color}" stroke="#0f172a" stroke-width="1.5"><title>${escapeHtml(name)} (${pt.period}): ${pt.val}${unit}</title></circle>`
+            );
+          });
+        });
+
+        svg.innerHTML = parts.join("");
+      }
+
+      // Render Expandable Trend Matrix (includes obscure items beyond top 6 when "Show more..." is clicked)
+      const matrixHead = document.getElementById("trendMatrixHead");
+      const matrixBody = document.getElementById("trendMatrixBody");
+      const showMoreBtn = document.getElementById("showMoreTrendsBtn");
+      const matrixLabel = document.getElementById("trendMatrixLabel");
+
+      const orderedForMatrix = Array.from(
+        new Set([
+          ...state.activeTrendSeries,
+          ...(filteredItems || []).map((i) => i.name),
+        ])
+      );
+      const totalAvailable = orderedForMatrix.length;
+      const visibleMatrixItems = orderedForMatrix.slice(0, state.trendLimit);
+
+      matrixLabel.textContent = `Macierz trendów w okresach (${visibleMatrixItems.length} z ${totalAvailable} ${modeLowerLabel})`;
+
+      if (totalAvailable > visibleMatrixItems.length) {
+        const nextLimit = state.trendLimit === 6 ? 15 : state.trendLimit === 15 ? 30 : totalAvailable;
+        showMoreBtn.classList.remove("hidden");
+        showMoreBtn.textContent = nextLimit >= totalAvailable
+          ? `Pokaż więcej... (wszystkie: ${totalAvailable})`
+          : `Pokaż więcej... (Top ${nextLimit})`;
+      } else if (state.trendLimit > 6 && totalAvailable > 6) {
+        showMoreBtn.classList.remove("hidden");
+        showMoreBtn.textContent = "Pokaż mniej (Top 6)";
+      } else {
+        showMoreBtn.classList.add("hidden");
+      }
+
+      if (periods.length === 0 || visibleMatrixItems.length === 0) {
+        matrixHead.innerHTML = "";
+        matrixBody.innerHTML = `<tr><td class="py-4 px-3 text-center text-slate-400">Brak wierszy trendu do wyświetlenia.</td></tr>`;
+        return;
+      }
+
+      matrixHead.innerHTML = `
+        <tr>
+          <th class="py-2.5 px-3 sticky left-0 bg-slate-950 z-10">${isFunc ? "Funkcja" : "Słowo kluczowe"}</th>
+          ${periods.map((p) => `<th class="py-2.5 px-3 text-right whitespace-nowrap">${escapeHtml(p)}</th>`).join("")}
+        </tr>
+      `;
+
+      matrixBody.innerHTML = visibleMatrixItems
+        .map((name) => {
+          const cells = periods.map((p) => {
+            const val = getTrendValueForPeriod(name, p);
+            const display = state.trendMetric === "pct" ? `${val.toFixed(1)}%` : `${val}`;
+            return `<td class="py-2 px-3 text-right font-mono text-slate-300 whitespace-nowrap">${display}</td>`;
+          });
+          return `
+            <tr class="hover:bg-slate-800/40">
+              <td class="py-2 px-3 font-mono font-medium text-white sticky left-0 bg-slate-900/95 whitespace-nowrap">${escapeHtml(name)}</td>
+              ${cells.join("")}
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderTable(filteredItems) {
+      const tbody = document.getElementById("rankingsTableBody");
+      const modeLabel = state.activeMode === "functions" ? "funkcji" : "słów kluczowych";
+      const isFiltered = state.summaryScope === "filtered";
+      const { totalFiles, totalZips } = getScopeDenominators();
+
+      const scopeParts = [];
+      if (!isFiltered) {
+        scopeParts.push("Cały zbiór danych");
+      } else {
+        if (state.fromPeriod !== "MIN" || state.toPeriod !== "MAX") {
+          scopeParts.push(`${state.fromPeriod === "MIN" ? "początek" : state.fromPeriod}..${state.toPeriod === "MAX" ? "koniec" : state.toPeriod}`);
+        }
+        if (state.exam !== "ALL") scopeParts.push(`egzamin ${state.exam}`);
+      }
+
+      document.getElementById("filterSummaryText").textContent =
+        `Wyświetlono ${filteredItems.length} ${modeLabel}` +
+        (scopeParts.length ? ` • ${scopeParts.join(", ")}` : "");
+
+      document.getElementById("scopeDenominatorNote").textContent =
+        `Mianownik: ${totalFiles} plików PHP, ${totalZips} zestawów ZIP (${isFiltered ? "filtrowany" : "ogólny"}).`;
+
+      if (filteredItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 px-4 text-center text-slate-400">
+              Brak ${modeLabel} spełniających bieżące kryteria wyszukiwania lub filtrowania.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const accentBar = state.activeMode === "functions" ? "bg-indigo-400" : "bg-emerald-400";
+
+      tbody.innerHTML = filteredItems
+        .map((item, idx) => {
+          const isSelected = item.name === state.selectedItemName;
+          const clampedPct = Math.min(100, Math.max(0, item.pctOfFiles));
+          return `
+            <tr data-row-name="${escapeAttr(item.name)}" class="cursor-pointer transition ${
+              isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/50"
+            }">
+              <td class="py-3 px-3.5 text-slate-400 font-medium">${idx + 1}</td>
+              <td class="py-3 px-3.5 font-mono font-medium text-white">${escapeHtml(item.name)}</td>
+              <td class="py-3 px-3.5 text-right font-semibold text-slate-200">${item.calls}</td>
+              <td class="py-3 px-3.5 text-right text-slate-300">${item.fileCount}</td>
+              <td class="py-3 px-3.5 text-right text-slate-300">${item.setsCount}</td>
+              <td class="py-3 px-3.5 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <div class="w-12 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
+                    <div class="h-full rounded-full ${accentBar}" style="width:${clampedPct}%"></div>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-200">${item.pctOfFiles.toFixed(1)}%</span>
+                </div>
+              </td>
+              <td class="py-3 px-3.5 text-right text-xs font-semibold text-slate-300">${item.pctOfSets.toFixed(1)}%</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      tbody.querySelectorAll("[data-row-name]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          selectItem(tr.getAttribute("data-row-name"));
+        });
+      });
+    }
+
+    function renderDetailInspector(filteredItems) {
+      const badge = document.getElementById("detailKindBadge");
+      const covBadge = document.getElementById("detailCoverageBadge");
+      const nameEl = document.getElementById("detailItemName");
+      const summaryEl = document.getElementById("detailSummaryLine");
+      const container = document.getElementById("detailSetsContainer");
+
+      const isFunc = state.activeMode === "functions";
+      const kindLabel = isFunc ? "FUNKCJA" : "SŁOWO KLUCZOWE";
+      const rawBucket = state.dataset?.[state.activeMode] || {};
+      if (!state.selectedItemName || !rawBucket[state.selectedItemName]) {
+        state.selectedItemName = filteredItems[0]?.name || null;
+      }
+
+      const selectedName = state.selectedItemName;
+      if (!selectedName || !rawBucket[selectedName]) {
+        badge.textContent = kindLabel;
+        covBadge.textContent = "";
+        nameEl.textContent = "Nie wybrano elementu";
+        summaryEl.textContent = "Zmień filtry lub wybierz element z tabeli.";
+        container.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">Brak danych do wyświetlenia.</div>`;
+        return;
+      }
+
+      const activeItemObj = filteredItems.find((i) => i.name === selectedName);
+      const { totalFiles, totalZips } = getScopeDenominators();
+      const entry = rawBucket[selectedName];
+
+      const calls = activeItemObj ? activeItemObj.calls : Number(entry.total_calls || 0);
+      const files = activeItemObj ? activeItemObj.fileCount : Number(entry.file_count || 0);
+      const sets = activeItemObj ? activeItemObj.setsCount : Object.keys(entry.zip_sets || {}).length;
+      const pctFiles = activeItemObj
+        ? activeItemObj.pctOfFiles
+        : totalFiles > 0 ? (files / totalFiles) * 100 : 0;
+      const pctSets = activeItemObj
+        ? activeItemObj.pctOfSets
+        : totalZips > 0 ? (sets / totalZips) * 100 : 0;
+
+      badge.textContent = kindLabel;
+      badge.className = isFunc
+        ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+        : "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+
+      covBadge.textContent = `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`;
+      nameEl.textContent = selectedName;
+      summaryEl.textContent = `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`;
+
+      const zipEntries = Object.entries(entry.zip_sets || {}).filter(([zipName, zData]) =>
+        matchesActiveScope(zData, zipName)
+      );
+
+      if (zipEntries.length === 0) {
+        container.innerHTML = `
+          <div class="text-sm text-slate-400 py-8 text-center bg-slate-950/50 rounded-xl border border-slate-800/80">
+            Brak zarejestrowanych wystąpień w aktywnym zakresie.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = zipEntries
+        .map(([zipName, zData]) => {
+          const archiveUrl = buildEeInformatykUrl(zipName);
+          const metaParts = [];
+          if (zData.period) metaParts.push(`Okres: ${zData.period}`);
+          if (zData.set_number) metaParts.push(`Zestaw #${zData.set_number}`);
+          if (zData.exam_code) metaParts.push(`Egzamin: ${zData.exam_code}`);
+
+          const filesEntries = Object.entries(zData.files || {});
+          const filesHtml = filesEntries
+            .map(([filePath, fData]) => {
+              const sources = Array.isArray(fData.sources) ? fData.sources : [];
+              const sourceBadges = sources
+                .map((src) => {
+                  const isFallback = src.includes("fallback") || src.includes("untracked");
+                  const cls = isFallback
+                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                    : "bg-slate-800 text-slate-300 border-slate-700";
+                  return `<span class="inline-block px-2 py-0.5 rounded text-[11px] font-mono border ${cls}">${escapeHtml(src)}</span>`;
+                })
+                .join(" ");
+
+              return `
+                <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-mono text-slate-200 break-all">${escapeHtml(filePath)}</span>
+                    <span class="font-semibold text-indigo-300 shrink-0">${fData.calls ?? 0} wyw.</span>
+                  </div>
+                  ${sourceBadges ? `<div class="flex flex-wrap gap-1.5">${sourceBadges}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="space-y-1 min-w-0">
+                  <div class="font-mono text-xs sm:text-sm font-semibold text-white break-all">
+                    ${escapeHtml(zipName)}
+                  </div>
+                  <a href="${escapeAttr(archiveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 underline break-all">
+                    <span>Otwórz na ee-informatyk.pl</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 shrink-0">
+                  ${zData.calls ?? 0} wyw.
+                </span>
+              </div>
+              ${metaParts.length > 0 ? `<div class="text-xs text-slate-400">${escapeHtml(metaParts.join(" • "))}</div>` : ""}
+              <div class="space-y-2 pt-1">
+                ${filesHtml || `<div class="text-xs text-slate-500">Brak zapisanych wpisów na poziomie plików.</div>`}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function selectItem(name) {
+      state.selectedItemName = name;
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!state.dataset) {
+        renderHeaderAndMode();
+        return;
+      }
+      renderHeaderAndMode();
+      syncPeriodRangeSelects();
+      const filteredItems = getFilteredAndSortedItems();
+      ensureTrendSeriesSelection(filteredItems);
+      renderKPIs(filteredItems);
+      renderTrendSection(filteredItems);
+      renderTable(filteredItems);
+      renderDetailInspector(filteredItems);
+      renderPieChart(filteredItems, state, null);
+      renderLikelinessPanel(filteredItems, state, selectItem);
+      renderLeaderboard(filteredItems, state);
+    }
+
+    // =========================================================================
+    // 6. Event Listeners & Utilities
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    function readUploadedFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        handleJsonText(String(ev.target?.result || ""), file.name);
+      };
+      reader.onerror = () => {
+        setGateError(`Nie udało się odczytać pliku „${file.name}”.`);
+      };
+      reader.readAsText(file);
+    }
+
+    async function fetchLocalStatsJson() {
+      try {
+        clearGateError();
+        const resp = await fetch("./php_function_stats.json", { cache: "no-store" });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status} (${resp.statusText})`);
+        }
+        const text = await resp.text();
+        handleJsonText(text, "./php_function_stats.json");
+      } catch (err) {
+        setGateError(
+          `Nie udało się pobrać ./php_function_stats.json (${err.message}). Jeśli otwierasz stronę przez file://, prześlij lub wklej swój JSON.`
+        );
+      }
+    }
+
+    // Gate Modal Controls
+    const dropZone = document.getElementById("dropZone");
+    const gateFileInput = document.getElementById("gateFileInput");
+
+    dropZone.addEventListener("click", () => gateFileInput.click());
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-indigo-400", "bg-indigo-950/20");
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("border-indigo-400", "bg-indigo-950/20");
+    });
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-indigo-400", "bg-indigo-950/20");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) readUploadedFile(file);
+    });
+
+    gateFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) readUploadedFile(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("gateFetchLocalBtn").addEventListener("click", fetchLocalStatsJson);
+
+    document.getElementById("gateApplyPasteBtn").addEventListener("click", () => {
+      const raw = document.getElementById("gatePasteTextarea").value.trim();
+      if (!raw) {
+        setGateError("Wklej poprawną zawartość JSON przed wczytaniem.");
+        return;
+      }
+      handleJsonText(raw, "Wklejony JSON");
+    });
+
+    document.getElementById("openLoaderBtn").addEventListener("click", () => openJsonModal());
+    document.getElementById("closeGateBtn").addEventListener("click", closeJsonModal);
+    document.getElementById("dismissBannerBtn").addEventListener("click", hideStatusBanner);
+
+    // Filtered vs. Overall Summary Switch
+    document.getElementById("scopeFilteredBtn").addEventListener("click", () => {
+      state.summaryScope = "filtered";
+      renderAll();
+    });
+
+    document.getElementById("scopeOverallBtn").addEventListener("click", () => {
+      state.summaryScope = "overall";
+      renderAll();
+    });
+
+    // Category & Trend Controls
+    document.getElementById("modeFunctionsBtn").addEventListener("click", () => {
+      if (state.activeMode !== "functions") {
+        state.activeMode = "functions";
+        state.selectedItemName = null;
+        state.activeTrendSeries = [];
+        state.trendLimit = 6;
+        renderAll();
+      }
+    });
+
+    document.getElementById("modeKeywordsBtn").addEventListener("click", () => {
+      if (state.activeMode !== "keywords") {
+        state.activeMode = "keywords";
+        state.selectedItemName = null;
+        state.activeTrendSeries = [];
+        state.trendLimit = 6;
+        renderAll();
+      }
+    });
+
+    document.getElementById("trendMetricPctBtn").addEventListener("click", () => {
+      state.trendMetric = "pct";
+      renderTrendSection(getFilteredAndSortedItems());
+    });
+
+    document.getElementById("trendMetricCallsBtn").addEventListener("click", () => {
+      state.trendMetric = "calls";
+      renderTrendSection(getFilteredAndSortedItems());
+    });
+
+    document.getElementById("obscureTrendPicker").addEventListener("change", (e) => {
+      const chosen = e.target.value;
+      if (chosen) {
+        if (!state.activeTrendSeries.includes(chosen)) {
+          if (state.activeTrendSeries.length >= 6) {
+            state.activeTrendSeries.shift();
+          }
+          state.activeTrendSeries.push(chosen);
+        }
+        state.selectedItemName = chosen;
+        e.target.value = "";
+        renderAll();
+      }
+    });
+
+    document.getElementById("showMoreTrendsBtn").addEventListener("click", () => {
+      const total = Object.keys(state.dataset?.[state.activeMode] || {}).length;
+      if (state.trendLimit === 6) {
+        state.trendLimit = 15;
+      } else if (state.trendLimit === 15) {
+        state.trendLimit = 30;
+      } else if (state.trendLimit < total) {
+        state.trendLimit = total;
+      } else {
+        state.trendLimit = 6;
+      }
+      renderTrendSection(getFilteredAndSortedItems());
+    });
+
+    // Search, Date Range, Exam & Sort Controls
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById("fromPeriodFilter").addEventListener("change", (e) => {
+      state.fromPeriod = e.target.value;
+      state.summaryScope = "filtered";
+      renderAll();
+    });
+
+    document.getElementById("toPeriodFilter").addEventListener("change", (e) => {
+      state.toPeriod = e.target.value;
+      state.summaryScope = "filtered";
+      renderAll();
+    });
+
+    document.getElementById("examFilter").addEventListener("change", (e) => {
+      state.exam = e.target.value;
+      state.summaryScope = "filtered";
+      renderAll();
+    });
+
+    document.getElementById("sortBySelect").addEventListener("change", (e) => {
+      state.sortBy = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      state.search = "";
+      state.fromPeriod = "MIN";
+      state.toPeriod = "MAX";
+      state.exam = "ALL";
+      state.sortBy = "calls";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("fromPeriodFilter").value = "MIN";
+      document.getElementById("toPeriodFilter").value = "MAX";
+      document.getElementById("examFilter").value = "ALL";
+      document.getElementById("sortBySelect").value = "calls";
+      renderAll();
+    });
+
+    // Start with mandatory JSON loader visible and no sample dataset loaded
+    renderHeaderAndMode();
+    openJsonModal();
+
+    // Pie Chart State & Palette
+    const PIE_PALETTE = [
+      "#818cf8", // indigo-400
+      "#34d399", // emerald-400
+      "#fbbf24", // amber-400
+      "#f472b6", // pink-400
+      "#38bdf8", // sky-400
+      "#c084fc", // purple-400
+      "#fb7185", // rose-400
+      "#2dd4bf", // teal-400
+      "#a3e635", // lime-400
+      "#fb923c", // orange-400
+      "#64748b", // slate-500 (Other)
+    ];
+
+    const pieState = {
+      metric: "calls", // "calls" | "files" | "sets"
+      topN: 8,
+      hoveredName: null,
+    };
+
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const rad = ((angleDeg - 90) * Math.PI) / 180;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad),
+      };
+    }
+
+    function describePieSlice(cx, cy, r, startAngle, endAngle) {
+      const sweep = endAngle - startAngle;
+      if (sweep >= 359.999) {
+        return [
+          `M ${cx} ${cy - r}`,
+          `A ${r} ${r} 0 1 0 ${cx} ${cy + r}`,
+          `A ${r} ${r} 0 1 0 ${cx} ${cy - r}`,
+          "Z",
+        ].join(" ");
+      }
+      const start = polarToCartesian(cx, cy, r, endAngle);
+      const end = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = sweep > 180 ? "1" : "0";
+      return [
+        `M ${cx} ${cy}`,
+        `L ${start.x.toFixed(2)} ${start.y.toFixed(2)}`,
+        `A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`,
+        "Z",
+      ].join(" ");
+    }
+
+    function escapePieHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function bindPieChartControls(stateRef, onSelectItem, onRerender) {
+      const callsBtn = document.getElementById("pieMetricCallsBtn");
+      const filesBtn = document.getElementById("pieMetricFilesBtn");
+      const setsBtn = document.getElementById("pieMetricSetsBtn");
+      const countSelect = document.getElementById("pieSliceCountSelect");
+
+      if (callsBtn) {
+        callsBtn.addEventListener("click", () => {
+          pieState.metric = "calls";
+          onRerender();
+        });
+      }
+      if (filesBtn) {
+        filesBtn.addEventListener("click", () => {
+          pieState.metric = "files";
+          onRerender();
+        });
+      }
+      if (setsBtn) {
+        setsBtn.addEventListener("click", () => {
+          pieState.metric = "sets";
+          onRerender();
+        });
+      }
+      if (countSelect) {
+        countSelect.addEventListener("change", (e) => {
+          pieState.topN = Number(e.target.value) || 8;
+          onRerender();
+        });
+      }
+
+      // Store selection handler reference for slice/legend clicks
+      pieState._onSelectItem = onSelectItem;
+      pieState._stateRef = stateRef;
+    }
+
+    function computeRecentStreak(itemName, stateRef) {
+      const rawEntry = stateRef?.dataset?.[stateRef?.activeMode]?.[itemName];
+      if (!rawEntry || !rawEntry.zip_sets) return 0;
+
+      const periodsWithItem = new Set();
+      for (const zData of Object.values(rawEntry.zip_sets)) {
+        if (zData && zData.period && Number(zData.calls || 0) > 0) {
+          periodsWithItem.add(zData.period);
+        }
+      }
+
+      const allPeriods = Array.from(
+        new Set(
+          Object.values(stateRef?.dataset?.metadata?.zip_sets || {})
+            .map((z) => z?.period)
+            .filter(Boolean)
+        )
+      ).sort();
+
+      if (allPeriods.length === 0) return periodsWithItem.size;
+
+      let streak = 0;
+      for (let i = allPeriods.length - 1; i >= 0; i--) {
+        if (periodsWithItem.has(allPeriods[i])) {
+          streak += 1;
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    /**
+     * Renders the pie chart from `items` (your filtered & sorted items array).
+     * Each item is expected to have `{ name, calls, fileCount, setsCount, pctOfSets }`.
+     */
+    function renderPieChart(items, stateRef, tFn = null) {
+      const svg = document.getElementById("pieSvgChart");
+      const legend = document.getElementById("pieLegendList");
+      const readout = document.getElementById("pieCenterReadout");
+      const stapleStrip = document.getElementById("pieStapleStrip");
+      const titleEl = document.getElementById("pieChartTitle");
+      const subEl = document.getElementById("pieChartSubtitle");
+      const callsBtn = document.getElementById("pieMetricCallsBtn");
+      const filesBtn = document.getElementById("pieMetricFilesBtn");
+      const setsBtn = document.getElementById("pieMetricSetsBtn");
+
+      if (!svg || !legend) return;
+
+      const isPl = (stateRef?.lang || document.documentElement.lang || "en").toLowerCase().startsWith("pl");
+      const modeLabel = stateRef?.activeMode === "keywords"
+        ? (isPl ? "Słowa kluczowe" : "Keywords")
+        : (isPl ? "Funkcje" : "Functions");
+      const metricLabel = pieState.metric === "calls"
+        ? (isPl ? "Wywołania" : "Calls")
+        : pieState.metric === "files"
+        ? (isPl ? "Pliki" : "Files")
+        : (isPl ? "Zestawy" : "Sets");
+
+      if (titleEl) {
+        titleEl.textContent = isPl
+          ? `Udział w wynikach: ${modeLabel} (${metricLabel})`
+          : `${modeLabel} Share Breakdown (${metricLabel})`;
+      }
+      if (subEl) {
+        subEl.textContent = isPl
+          ? "Najedź lub kliknij wycinek, aby podświetlić i podejrzeć funkcję lub słowo kluczowe."
+          : "Hover or click a slice to highlight and inspect a function or keyword.";
+      }
+      if (callsBtn && filesBtn && setsBtn) {
+        callsBtn.textContent = isPl ? "Wywołania" : "Calls";
+        filesBtn.textContent = isPl ? "Pliki" : "Files";
+        setsBtn.textContent = isPl ? "Zestawy" : "Sets";
+
+        const activeCls = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
+        const idleCls = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
+        callsBtn.className = pieState.metric === "calls" ? activeCls : idleCls;
+        filesBtn.className = pieState.metric === "files" ? activeCls : idleCls;
+        setsBtn.className = pieState.metric === "sets" ? activeCls : idleCls;
+      }
+
+      const getVal = (item) => {
+        if (pieState.metric === "calls") return Number(item.calls || 0);
+        if (pieState.metric === "files") return Number(item.fileCount || 0);
+        return Number(item.setsCount || 0);
+      };
+
+      const positiveItems = (Array.isArray(items) ? items : [])
+        .map((item) => ({
+          name: item.name,
+          value: getVal(item),
+          pctOfSets: Number(item.pctOfSets || 0),
+        }))
+        .filter((d) => d.value > 0)
+        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+
+      const total = positiveItems.reduce((sum, d) => sum + d.value, 0);
+
+      if (positiveItems.length === 0 || total <= 0) {
+        svg.innerHTML = `<circle cx="140" cy="140" r="105" fill="#0f172a" stroke="#1e293b" stroke-width="2" />
+          <text x="140" y="144" text-anchor="middle" fill="#94a3b8" font-size="12">${
+            isPl ? "Brak danych" : "No slice data"
+          }</text>`;
+        legend.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-4 text-center">${
+          isPl ? "Brak pozycji z niezerową wartością w bieżącym zakresie." : "No items with non-zero values in the active scope."
+        }</div>`;
+        if (readout) readout.textContent = "—";
+        if (stapleStrip) stapleStrip.textContent = "";
+        return;
+      }
+
+      const topSliceItems = positiveItems.slice(0, pieState.topN);
+      const restItems = positiveItems.slice(pieState.topN);
+      const otherTotal = restItems.reduce((sum, d) => sum + d.value, 0);
+
+      const slices = topSliceItems.map((d, idx) => ({
+        name: d.name,
+        value: d.value,
+        pct: (d.value / total) * 100,
+        pctOfSets: d.pctOfSets,
+        color: PIE_PALETTE[idx % PIE_PALETTE.length],
+        isOther: false,
+      }));
+
+      if (otherTotal > 0) {
+        slices.push({
+          name: isPl ? `Pozostałe (${restItems.length})` : `Other (${restItems.length})`,
+          value: otherTotal,
+          pct: (otherTotal / total) * 100,
+          pctOfSets: 0,
+          color: PIE_PALETTE[PIE_PALETTE.length - 1],
+          isOther: true,
+        });
+      }
+
+      const cx = 140;
+      const cy = 140;
+      const baseRadius = 112;
+      let currentAngle = 0;
+
+      const svgParts = slices.map((slice) => {
+        const startAngle = currentAngle;
+        const sweep = (slice.value / total) * 360;
+        const endAngle = startAngle + sweep;
+        currentAngle = endAngle;
+
+        const isSelected = !slice.isOther && slice.name === stateRef?.selectedItemName;
+        const isHovered = slice.name === pieState.hoveredName;
+        const r = isHovered || isSelected ? baseRadius + 5 : baseRadius;
+        const dPath = describePieSlice(cx, cy, r, startAngle, endAngle);
+        const opacity = pieState.hoveredName && !isHovered ? "0.6" : "1";
+        const strokeWidth = isSelected ? "2.5" : "1.5";
+        const strokeColor = isSelected ? "#ffffff" : "#0b1120";
+
+        return `
+          <path
+            d="${dPath}"
+            fill="${slice.color}"
+            stroke="${strokeColor}"
+            stroke-width="${strokeWidth}"
+            opacity="${opacity}"
+            class="${slice.isOther ? "cursor-default" : "cursor-pointer"} transition-all duration-150"
+            data-pie-name="${escapePieHtml(slice.name)}"
+            data-pie-other="${slice.isOther ? "1" : "0"}"
+            data-pie-val="${slice.value}"
+            data-pie-pct="${slice.pct.toFixed(1)}"
+          >
+            <title>${escapePieHtml(slice.name)}: ${slice.value} (${slice.pct.toFixed(1)}%)</title>
+          </path>
+        `;
+      });
+
+      svg.innerHTML = svgParts.join("");
+
+      const activeSlice =
+        slices.find((s) => s.name === pieState.hoveredName) ||
+        slices.find((s) => !s.isOther && s.name === stateRef?.selectedItemName) ||
+        slices[0];
+
+      const unitText = pieState.metric === "calls"
+        ? (isPl ? "wyw." : "calls")
+        : pieState.metric === "files"
+        ? (isPl ? "plików" : "files")
+        : (isPl ? "zestawów" : "sets");
+
+      if (readout && activeSlice) {
+        readout.innerHTML = `<span class="font-mono font-semibold text-white">${escapePieHtml(activeSlice.name)}</span> — <span class="text-indigo-300 font-semibold">${activeSlice.value} ${unitText}</span> (${activeSlice.pct.toFixed(1)}%)`;
+      }
+
+      if (stapleStrip && activeSlice) {
+        if (activeSlice.isOther) {
+          stapleStrip.textContent = isPl
+            ? "Grupa „Pozostałe” łączy rzadsze pozycje spoza wybranego limitu Top."
+            : "“Other” groups lower-ranked items outside your selected Top slice limit.";
+        } else {
+          const streak = computeRecentStreak(activeSlice.name, stateRef);
+          stapleStrip.innerHTML = isPl
+            ? `<span>Pokrycie zestawów ZIP: <strong class="text-emerald-300">${activeSlice.pctOfSets.toFixed(1)}%</strong></span><span>Seria w ostatnich okresach: <strong class="text-indigo-300">${streak}</strong></span>`
+            : `<span>ZIP set breadth: <strong class="text-emerald-300">${activeSlice.pctOfSets.toFixed(1)}%</strong></span><span>Recent period streak: <strong class="text-indigo-300">${streak}</strong></span>`;
+        }
+      }
+
+      legend.innerHTML = slices
+        .map((slice) => {
+          const isSelected = !slice.isOther && slice.name === stateRef?.selectedItemName;
+          const unitShort = pieState.metric === "calls"
+            ? (isPl ? "wyw." : "calls")
+            : pieState.metric === "files"
+            ? (isPl ? "pl." : "files")
+            : (isPl ? "zest." : "sets");
+          return `
+            <button
+              type="button"
+              data-pie-legend="${escapePieHtml(slice.name)}"
+              data-pie-other="${slice.isOther ? "1" : "0"}"
+              class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+                isSelected
+                  ? "bg-indigo-500/15 border-indigo-400/50 text-white"
+                  : "bg-slate-950/70 border-slate-800 hover:border-slate-700 text-slate-300"
+              } ${slice.isOther ? "cursor-default opacity-85" : "cursor-pointer"}"
+            >
+              <span class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-sm shrink-0" style="background:${slice.color}"></span>
+                <span class="font-mono text-xs font-medium truncate">${escapePieHtml(slice.name)}</span>
+              </span>
+              <span class="text-xs font-mono text-slate-400 shrink-0">
+                ${slice.value} ${unitShort} <strong class="text-slate-200">${slice.pct.toFixed(1)}%</strong>
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      // Bind hover & click interactions
+      const updateHover = (name) => {
+        pieState.hoveredName = name;
+        renderPieChart(items, stateRef, tFn);
+      };
+
+      svg.querySelectorAll("[data-pie-name]").forEach((el) => {
+        const name = el.getAttribute("data-pie-name");
+        const isOther = el.getAttribute("data-pie-other") === "1";
+        el.addEventListener("mouseenter", () => updateHover(name));
+        el.addEventListener("mouseleave", () => updateHover(null));
+        if (!isOther) {
+          el.addEventListener("click", () => {
+            if (typeof pieState._onSelectItem === "function") {
+              pieState._onSelectItem(name);
+            }
+          });
+        }
+      });
+
+      legend.querySelectorAll("[data-pie-legend]").forEach((el) => {
+        const name = el.getAttribute("data-pie-legend");
+        const isOther = el.getAttribute("data-pie-other") === "1";
+        el.addEventListener("mouseenter", () => updateHover(name));
+        el.addEventListener("mouseleave", () => updateHover(null));
+        if (!isOther) {
+          el.addEventListener("click", () => {
+            if (typeof pieState._onSelectItem === "function") {
+              pieState._onSelectItem(name);
+            }
+          });
+        }
+      });
+    }
+
+    bindPieChartControls(state, selectItem, () => renderAll())
+  </script>
+
+  <script>
+    function escapeTldrHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function computeTldrStreak(itemName, stateRef) {
+      const rawEntry = stateRef?.dataset?.[stateRef?.activeMode]?.[itemName];
+      if (!rawEntry || !rawEntry.zip_sets) return { streak: 0, totalPeriods: 0 };
+
+      const periodsWithItem = new Set();
+      for (const zData of Object.values(rawEntry.zip_sets)) {
+        if (zData && zData.period && Number(zData.calls || 0) > 0) {
+          periodsWithItem.add(zData.period);
+        }
+      }
+
+      const allPeriods = Array.from(
+        new Set(
+          Object.values(stateRef?.dataset?.metadata?.zip_sets || {})
+            .map((z) => z?.period)
+            .filter(Boolean)
+        )
+      ).sort();
+
+      if (allPeriods.length === 0) {
+        return { streak: periodsWithItem.size, totalPeriods: 0 };
+      }
+
+      let streak = 0;
+      for (let i = allPeriods.length - 1; i >= 0; i--) {
+        if (periodsWithItem.has(allPeriods[i])) {
+          streak += 1;
+        } else {
+          break;
+        }
+      }
+
+      return { streak, totalPeriods: allPeriods.length };
+    }
+
+    function getLikelihoodTier(score, isPl) {
+      if (score >= 70) {
+        return {
+          label: isPl ? "Bardzo wysoka" : "Very High",
+          cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+          barCls: "bg-emerald-400",
+        };
+      }
+      if (score >= 40) {
+        return {
+          label: isPl ? "Średnia / Wysoka" : "Moderate–High",
+          cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+          barCls: "bg-indigo-400",
+        };
+      }
+      if (score >= 15) {
+        return {
+          label: isPl ? "Umiarkowana" : "Moderate",
+          cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+          barCls: "bg-amber-400",
+        };
+      }
+      return {
+        label: isPl ? "Okazjonalna" : "Situational",
+        cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+        barCls: "bg-sky-400",
+      };
+    }
+
+    function renderFetchPairNote(list, isPl) {
+      const noteEl = document.getElementById("tldrFetchPairNote");
+      if (!noteEl) return;
+
+      const names = new Set((list || []).map((i) => String(i.name || "").toLowerCase()));
+      const hasArray = names.has("mysqli_fetch_array");
+      const hasAssoc = names.has("mysqli_fetch_assoc");
+
+      if (!hasArray && !hasAssoc) {
+        noteEl.classList.add("hidden");
+        noteEl.innerHTML = "";
+        return;
+      }
+
+      noteEl.classList.remove("hidden");
+      noteEl.innerHTML = isPl
+        ? `<span class="text-sky-300 font-semibold shrink-0">Wskazówka (pobieranie wierszy):</span>
+          <span><code class="text-indigo-300">mysqli_fetch_array</code> i <code class="text-indigo-300">mysqli_fetch_assoc</code> są liczone osobno, ale pełnią tę samą rolę — pobierają wiersz wyniku zapytania do tablicy/słownika (warto znać oba, bo w zadaniach pojawiają się zamiennie).</span>`
+        : `<span class="text-sky-300 font-semibold shrink-0">Fetch pair note:</span>
+          <span><code class="text-indigo-300">mysqli_fetch_array</code> and <code class="text-indigo-300">mysqli_fetch_assoc</code> are tracked separately, but both pull a query result row into an array/dict — worth learning both since exam sets swap between them.</span>`;
+    }
+
+    /**
+     * Renders the TL;DR Likeliness to Appear panel from `items`.
+     * @param {Array} items - Filtered items `{ name, calls, fileCount, setsCount, pctOfFiles, pctOfSets }`.
+     * @param {Object} stateRef - Dashboard state (`lang`, `activeMode`, `dataset`, `selectedItemName`).
+     * @param {Function|null} onSelectItem - Optional callback `(name) => void`.
+     */
+    function renderLikelinessPanel(items, stateRef = null, onSelectItem = null) {
+      const titleEl = document.getElementById("tldrTitle");
+      const subEl = document.getElementById("tldrSubtitle");
+      const weightsEl = document.getElementById("tldrWeightsPill");
+      const highlightsEl = document.getElementById("tldrHighlightsGrid");
+      const listEl = document.getElementById("tldrRankingList");
+
+      if (!highlightsEl || !listEl) return;
+
+      const isPl = (stateRef?.lang || document.documentElement.lang || "en")
+        .toLowerCase()
+        .startsWith("pl");
+
+      if (titleEl) {
+        titleEl.textContent = isPl
+          ? "Prawdopodobieństwo wystąpienia (TL;DR)"
+          : "Likeliness to Appear (TL;DR)";
+      }
+      if (subEl) {
+        subEl.textContent = isPl
+          ? "Ważone pokryciem zestawów ZIP (% zestawów), plików PHP (% plików) oraz serią w ostatnich okresach."
+          : "Weighted by ZIP set breadth (% Sets), PHP file coverage (% Files), and recent exam period streak.";
+      }
+      if (weightsEl) {
+        weightsEl.textContent = isPl
+          ? "45% Zestawy • 35% Pliki • 20% Seria"
+          : "45% Sets • 35% Files • 20% Streak";
+      }
+
+      const list = Array.isArray(items) ? items : [];
+      renderFetchPairNote(list, isPl);
+
+      if (list.length === 0) {
+        highlightsEl.innerHTML = "";
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${
+          isPl ? "Brak pozycji do podsumowania w bieżącym zakresie." : "No items available to summarize in the active scope."
+        }</div>`;
+        return;
+      }
+
+      const scored = list.map((item) => {
+        const pctSets = Math.min(100, Math.max(0, Number(item.pctOfSets || 0)));
+        const pctFiles = Math.min(100, Math.max(0, Number(item.pctOfFiles || 0)));
+        const { streak, totalPeriods } = computeTldrStreak(item.name, stateRef);
+        const streakRatio = totalPeriods > 0 ? Math.min(1, streak / Math.max(1, Math.min(totalPeriods, 6))) : Math.min(1, streak / 3);
+        const streakScore = streakRatio * 100;
+
+        const likelihood = Math.min(
+          99.9,
+          Number((pctSets * 0.45 + pctFiles * 0.35 + streakScore * 0.2).toFixed(1))
+        );
+
+        return {
+          name: item.name,
+          calls: Number(item.calls || 0),
+          pctSets,
+          pctFiles,
+          streak,
+          likelihood,
+        };
+      });
+
+      const byLikelihood = [...scored].sort(
+        (a, b) => b.likelihood - a.likelihood || b.pctSets - a.pctSets || a.name.localeCompare(b.name)
+      );
+
+      const topStaple = byLikelihood[0];
+      const highestStreakItem = [...scored].sort(
+        (a, b) => b.streak - a.streak || b.likelihood - a.likelihood
+      )[0];
+      const highestCallsItem = [...scored].sort(
+        (a, b) => b.calls - a.calls || b.likelihood - a.likelihood
+      )[0];
+
+      const cards = [
+        {
+          tag: isPl ? "NAJBARDZIEJ PRAWDOPODOBNE" : "TOP LIKELIHOOD",
+          item: topStaple,
+          metric: `${topStaple.likelihood.toFixed(1)}%`,
+          detail: isPl
+            ? `${topStaple.pctSets.toFixed(1)}% zestawów • seria ${topStaple.streak}`
+            : `${topStaple.pctSets.toFixed(1)}% sets • streak ${topStaple.streak}`,
+          accent: "text-emerald-300",
+        },
+        {
+          tag: isPl ? "NAJDŁUŻSZA SERIA" : "LONGEST STREAK",
+          item: highestStreakItem,
+          metric: isPl ? `${highestStreakItem.streak} okr.` : `${highestStreakItem.streak} per.`,
+          detail: isPl
+            ? `Wynik ${highestStreakItem.likelihood.toFixed(1)}% • ${highestStreakItem.pctFiles.toFixed(1)}% plików`
+            : `Score ${highestStreakItem.likelihood.toFixed(1)}% • ${highestStreakItem.pctFiles.toFixed(1)}% files`,
+          accent: "text-indigo-300",
+        },
+        {
+          tag: isPl ? "NAJWIĘCEJ WYWOŁAŃ" : "MOST CALLS",
+          item: highestCallsItem,
+          metric: `${highestCallsItem.calls}`,
+          detail: isPl
+            ? `${highestCallsItem.pctSets.toFixed(1)}% zestawów • wynik ${highestCallsItem.likelihood.toFixed(1)}%`
+            : `${highestCallsItem.pctSets.toFixed(1)}% sets • score ${highestCallsItem.likelihood.toFixed(1)}%`,
+          accent: "text-amber-300",
+        },
+      ];
+
+      highlightsEl.innerHTML = cards
+        .map(
+          (c) => `
+          <button
+            type="button"
+            data-tldr-select="${escapeTldrHtml(c.item.name)}"
+            class="text-left rounded-xl bg-slate-950/80 hover:bg-slate-950 border border-slate-800 hover:border-slate-700 p-3.5 transition space-y-1"
+          >
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escapeTldrHtml(c.tag)}</div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-mono text-sm font-bold text-white truncate">${escapeTldrHtml(c.item.name)}</span>
+              <span class="font-mono text-sm font-bold ${c.accent} shrink-0">${escapeTldrHtml(c.metric)}</span>
+            </div>
+            <div class="text-xs text-slate-400">${escapeTldrHtml(c.detail)}</div>
+          </button>
+        `
+        )
+        .join("");
+
+      const topRows = byLikelihood.slice(0, 8);
+      listEl.innerHTML = topRows
+        .map((row, idx) => {
+          const tier = getLikelihoodTier(row.likelihood, isPl);
+          const isSelected = row.name === stateRef?.selectedItemName;
+          return `
+            <div
+              data-tldr-select="${escapeTldrHtml(row.name)}"
+              class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer transition ${
+                isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/40"
+              }"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-xs font-mono text-slate-500 w-5 shrink-0">${idx + 1}.</span>
+                <span class="font-mono text-xs sm:text-sm font-semibold text-white truncate">${escapeTldrHtml(row.name)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0 ${tier.cls}">${escapeTldrHtml(tier.label)}</span>
+              </div>
+
+              <div class="flex items-center gap-3 sm:gap-4 pl-7 sm:pl-0 shrink-0">
+                <span class="text-xs font-mono text-slate-400">
+                  ${isPl ? "zest." : "sets"} <strong class="text-slate-200">${row.pctSets.toFixed(0)}%</strong> · ${isPl ? "seria" : "streak"} <strong class="text-slate-200">${row.streak}</strong>
+                </span>
+                <div class="w-20 h-2 rounded-full bg-slate-800 overflow-hidden hidden md:block">
+                  <div class="h-full rounded-full ${tier.barCls}" style="width:${row.likelihood}%"></div>
+                </div>
+                <span class="font-mono text-xs sm:text-sm font-bold text-white w-12 text-right">${row.likelihood.toFixed(1)}%</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+        [
+          ...listEl.querySelectorAll("[data-tldr-select]"),
+          ...highlightsEl.querySelectorAll("[data-tldr-select]"),
+        ].forEach((el) => {
+          el.addEventListener("click", () => {
+            const name = el.getAttribute("data-tldr-select");
+            if (typeof onSelectItem === "function" && name) {
+              onSelectItem(name);
+            }
+          });
+        });
+    }
+  </script>
+  <script>
+    const leaderboardState = {
+      sortBy: "calls", // "calls" | "files" | "sets" | "pctFiles" | "pctSets"
+      selectedName: null,
+      onSelect: null,
+      onSortChange: null,
+    };
+
+    function escapeLbHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildEeInformatykArchiveUrl(zipName) {
+      const baseName = String(zipName || "").split("/").pop().split("\\").pop();
+      const slug = baseName.replace(/\.zip$/i, "");
+      return `https://ee-informatyk.pl/inf03-ee09/praktyka/${encodeURIComponent(slug)}`;
+    }
+
+    function sortLeaderboardItems(items, sortBy) {
+      const list = Array.isArray(items) ? [...items] : [];
+      const getter = (item) => {
+        switch (sortBy) {
+          case "files":
+            return Number(item.fileCount || 0);
+          case "sets":
+            return Number(item.setsCount || 0);
+          case "pctFiles":
+            return Number(item.pctOfFiles || 0);
+          case "pctSets":
+            return Number(item.pctOfSets || 0);
+          case "calls":
+          default:
+            return Number(item.calls || 0);
+        }
+      };
+
+      return list.sort(
+        (a, b) =>
+          getter(b) - getter(a) ||
+          Number(b.calls || 0) - Number(a.calls || 0) ||
+          String(a.name).localeCompare(String(b.name))
+      );
+    }
+
+    function updateLeaderboardSortHeaders(isPl) {
+      const labels = isPl
+        ? {
+            calls: "Wywołania",
+            files: "Pliki",
+            sets: "Zestawy",
+            pctFiles: "% plików",
+            pctSets: "% zestawów",
+          }
+        : {
+            calls: "Calls",
+            files: "Files",
+            sets: "Sets",
+            pctFiles: "% Files",
+            pctSets: "% Sets",
+          };
+
+      document.querySelectorAll("[data-sort-key]").forEach((th) => {
+        const key = th.getAttribute("data-sort-key");
+        const base = labels[key] || key;
+        const isActive = key === leaderboardState.sortBy;
+        th.textContent = isActive ? `${base} ▼` : base;
+        th.classList.toggle("text-indigo-300", isActive);
+        th.classList.toggle("text-slate-400", !isActive);
+      });
+    }
+
+    function bindLeaderboardControls(onSelectItem = null, onSortChange = null) {
+      leaderboardState.onSelect = onSelectItem;
+      leaderboardState.onSortChange = onSortChange;
+
+      document.querySelectorAll("[data-sort-key]").forEach((th) => {
+        const trigger = () => {
+          const key = th.getAttribute("data-sort-key");
+          if (!key) return;
+          leaderboardState.sortBy = key;
+          if (typeof leaderboardState.onSortChange === "function") {
+            leaderboardState.onSortChange(key);
+          }
+        };
+
+        th.addEventListener("click", trigger);
+        th.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            trigger();
+          }
+        });
+      });
+    }
+
+    function renderLeaderboardInspector(filteredItems, stateRef = typeof state !== "undefined" ? state : {}) {
+      const badge = document.getElementById("detailKindBadge");
+      const covBadge = document.getElementById("detailCoverageBadge");
+      const nameEl = document.getElementById("detailItemName");
+      const summaryEl = document.getElementById("detailSummaryLine");
+      const container = document.getElementById("detailSetsContainer");
+      if (!container) return;
+
+      const isPl = (stateRef.lang || document.documentElement.lang || "pl").toLowerCase().startsWith("pl");
+      const modeKey = stateRef.activeMode || "functions";
+      const isKeywords = modeKey === "keywords";
+      const rawBucket = stateRef.dataset?.[modeKey] || {};
+
+      if (!stateRef.selectedItemName || !rawBucket[stateRef.selectedItemName]) {
+        stateRef.selectedItemName = filteredItems[0]?.name || null;
+      }
+
+      const selectedName = stateRef.selectedItemName;
+      if (!selectedName || !rawBucket[selectedName]) {
+        if (badge) {
+          badge.textContent = isKeywords ? (isPl ? "SŁOWO KLUCZOWE" : "KEYWORD") : (isPl ? "FUNKCJA" : "FUNCTION");
+        }
+        if (covBadge) covBadge.textContent = "";
+        if (nameEl) nameEl.textContent = isPl ? "Nie wybrano elementu" : "No item selected";
+        if (summaryEl) {
+          summaryEl.textContent = isPl
+            ? "Dostosuj filtry lub wybierz element z tabeli."
+            : "Adjust filters or select an item from the table.";
+        }
+        container.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">${
+          isPl ? "Brak danych do wyświetlenia." : "Nothing to display."
+        }</div>`;
+        return;
+      }
+
+      const activeItemObj = filteredItems.find((i) => i.name === selectedName);
+      const { totalFiles = 0, totalZips = 0 } =
+        typeof getScopeDenominators === "function" ? getScopeDenominators() : {};
+      const entry = rawBucket[selectedName];
+
+      const calls = activeItemObj ? activeItemObj.calls : Number(entry.total_calls || 0);
+      const files = activeItemObj ? activeItemObj.fileCount : Number(entry.file_count || 0);
+      const sets = activeItemObj ? activeItemObj.setsCount : Object.keys(entry.zip_sets || {}).length;
+      const pctFiles = activeItemObj
+        ? activeItemObj.pctOfFiles
+        : totalFiles > 0 ? (files / totalFiles) * 100 : 0;
+      const pctSets = activeItemObj
+        ? activeItemObj.pctOfSets
+        : totalZips > 0 ? (sets / totalZips) * 100 : 0;
+
+      if (badge) {
+        badge.textContent = isKeywords ? (isPl ? "SŁOWO KLUCZOWE" : "KEYWORD") : (isPl ? "FUNKCJA" : "FUNCTION");
+        badge.className = isKeywords
+          ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+          : "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
+      }
+      if (covBadge) {
+        covBadge.textContent = isPl
+          ? `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`
+          : `${pctFiles.toFixed(1)}% files • ${pctSets.toFixed(1)}% sets`;
+      }
+      if (nameEl) nameEl.textContent = selectedName;
+      if (summaryEl) {
+        summaryEl.textContent = isPl
+          ? `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`
+          : `Calls: ${calls} • Files: ${files}/${totalFiles} • ZIP sets: ${sets}/${totalZips}`;
+      }
+
+      const zipEntries = Object.entries(entry.zip_sets || {}).filter(([zipName, zData]) =>
+        typeof matchesActiveScope === "function" ? matchesActiveScope(zData, zipName) : true
+      );
+
+      if (zipEntries.length === 0) {
+        container.innerHTML = `
+          <div class="text-sm text-slate-400 py-8 text-center bg-slate-950/50 rounded-xl border border-slate-800/80">
+            ${isPl ? "Brak wystąpień pasujących do aktywnego zakresu." : "No recorded occurrences match the active scope."}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = zipEntries
+        .map(([zipName, zData]) => {
+          const archiveUrl = buildEeInformatykArchiveUrl(zipName);
+          const metaParts = [];
+          if (zData.period) metaParts.push(isPl ? `Okres: ${zData.period}` : `Period: ${zData.period}`);
+          if (zData.set_number) metaParts.push(isPl ? `Zestaw #${zData.set_number}` : `Set #${zData.set_number}`);
+          if (zData.exam_code) metaParts.push(isPl ? `Egzamin: ${zData.exam_code}` : `Exam: ${zData.exam_code}`);
+
+          const fileRows = Object.entries(zData.files || {})
+            .map(([filePath, fData]) => {
+              const sources = Array.isArray(fData.sources) ? fData.sources : [];
+              const sourceBadges = sources
+                .map((src) => {
+                  const isFallback = src.includes("fallback") || src.includes("untracked");
+                  const cls = isFallback
+                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                    : "bg-slate-800 text-slate-300 border-slate-700";
+                  return `<span class="inline-block px-2 py-0.5 rounded text-[11px] font-mono border ${cls}">${escapeLbHtml(src)}</span>`;
+                })
+                .join(" ");
+
+              return `
+                <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-mono text-slate-200 break-all">${escapeLbHtml(filePath)}</span>
+                    <span class="font-semibold text-indigo-300 shrink-0">${Number(fData.calls || 0)} ${isPl ? "wyw." : "call(s)"}</span>
+                  </div>
+                  ${sourceBadges ? `<div class="flex flex-wrap gap-1.5">${sourceBadges}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="space-y-1 min-w-0">
+                  <div class="font-mono text-xs sm:text-sm font-semibold text-white break-all">
+                    ${escapeLbHtml(zipName)}
+                  </div>
+                  <a href="${escapeLbHtml(archiveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 underline break-all">
+                    <span>${isPl ? "Otwórz na ee-informatyk.pl" : "Open on ee-informatyk.pl"}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 shrink-0">
+                  ${Number(zData.calls || 0)} ${isPl ? "wyw." : "calls"}
+                </span>
+              </div>
+              ${metaParts.length > 0 ? `<div class="text-xs text-slate-400">${escapeLbHtml(metaParts.join(" • "))}</div>` : ""}
+              <div class="space-y-2 pt-1">
+                ${fileRows || `<div class="text-xs text-slate-500">${isPl ? "Brak wpisów plików." : "No file-level entries recorded."}</div>`}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderLeaderboard(items, stateRef = typeof state !== "undefined" ? state : {}) {
+      const tbody = document.getElementById("rankingsTableBody");
+      const heading = document.getElementById("tableHeading");
+      const nameCol = document.getElementById("nameColumnHeader");
+      const hint = document.getElementById("tableClickHint");
+      if (!tbody) return;
+
+      const isPl = (stateRef.lang || document.documentElement.lang || "pl").toLowerCase().startsWith("pl");
+      const isKeywords = stateRef.activeMode === "keywords";
+
+      if (stateRef.sortBy) {
+        leaderboardState.sortBy = stateRef.sortBy;
+      }
+
+      if (heading) {
+        heading.textContent = isKeywords
+          ? isPl ? "Ranking słów kluczowych PHP" : "PHP Keywords Ranking"
+          : isPl ? "Ranking funkcji PHP" : "PHP Functions Ranking";
+      }
+      if (nameCol) {
+        nameCol.textContent = isKeywords
+          ? isPl ? "Słowo kluczowe" : "Keyword"
+          : isPl ? "Funkcja" : "Function";
+      }
+      if (hint) {
+        hint.textContent = isPl
+          ? "Kliknij wiersz, aby przejrzeć zestawy i pliki"
+          : "Click a row to inspect sets & files";
+      }
+
+      updateLeaderboardSortHeaders(isPl);
+
+      const sorted = sortLeaderboardItems(items, leaderboardState.sortBy);
+      const accentBar = isKeywords ? "bg-emerald-400" : "bg-indigo-400";
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 px-4 text-center text-slate-400">
+              ${isPl ? "Brak pozycji spełniających kryteria." : "No items match your current filters."}
+            </td>
+          </tr>
+        `;
+        renderLeaderboardInspector([], stateRef);
+        return;
+      }
+
+      renderLeaderboardInspector(sorted, stateRef);
+      const activeName = stateRef.selectedItemName;
+
+      tbody.innerHTML = sorted
+        .map((item, idx) => {
+          const isSelected = item.name === activeName;
+          const pctFiles = Number(item.pctOfFiles || 0);
+          const pctSets = Number(item.pctOfSets || 0);
+          const clampedPct = Math.min(100, Math.max(0, pctFiles));
+
+          return `
+            <tr data-lb-row="${escapeLbHtml(item.name)}" class="cursor-pointer transition ${
+              isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/50"
+            }">
+              <td class="py-2.5 px-2 text-slate-400 text-xs font-medium">${idx + 1}</td>
+              <td class="py-2.5 px-2 font-mono text-xs sm:text-sm font-medium text-white break-all">${escapeLbHtml(item.name)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">${Number(item.calls || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm text-slate-300 whitespace-nowrap">${Number(item.fileCount || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm text-slate-300 whitespace-nowrap">${Number(item.setsCount || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right whitespace-nowrap">
+                <div class="flex items-center justify-end gap-1">
+                  <div class="w-8 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
+                    <div class="h-full rounded-full ${accentBar}" style="width:${clampedPct}%"></div>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-200">${pctFiles.toFixed(1)}%</span>
+                </div>
+              </td>
+              <td class="py-2.5 px-1.5 text-right text-xs font-semibold text-slate-300 whitespace-nowrap">${pctSets.toFixed(1)}%</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      tbody.querySelectorAll("[data-lb-row]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          const name = tr.getAttribute("data-lb-row");
+          stateRef.selectedItemName = name;
+          const chosen = sorted.find((i) => i.name === name) || null;
+          renderLeaderboard(sorted, stateRef);
+          if (typeof leaderboardState.onSelect === "function" && chosen) {
+            leaderboardState.onSelect(name, chosen);
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // Initialization Snippet (Run once on page load)
+    // =========================================================================
+    bindLeaderboardControls(
+      (name) => {
+        state.selectedItemName = name;
+      },
+      (sortKey) => {
+        state.sortBy = sortKey;
+        const sortSelect = document.getElementById("sortBySelect");
+        if (sortSelect) sortSelect.value = sortKey;
+        renderAll();
+      }
+    );
+  </script>
+</body>
+</html>
