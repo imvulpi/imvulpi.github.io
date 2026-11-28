@@ -60,20 +60,27 @@
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
-  <!-- Mandatory Load-JSON Gate Modal (Shown whenever no valid dataset is loaded or reopened) -->
+  <!-- ==========================================================================
+      Server-First JSON Gate Modal
+      - Primary action for regular visitors: open/load the dataset from the server
+        (./php_function_stats.json) without framing it as a "download".
+      - Secondary / collapsible developer & debug section: drop/pick a custom JSON
+        file or paste raw JSON manually.
+      ========================================================================== -->
   <div id="jsonGateModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-7 space-y-5 my-auto">
+      <!-- Modal Header -->
       <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
         <div class="flex items-center gap-3">
           <div class="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base shrink-0">
             PHP
           </div>
           <div>
-            <h2 class="text-lg sm:text-xl font-bold text-white">
-              Wczytaj statystyki zbioru danych PHP (JSON)
+            <h2 id="gateTitle" class="text-lg sm:text-xl font-bold text-white">
+              Eksplorator statystyk PHP
             </h2>
-            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-              Wczytaj wygenerowany plik <code>php_function_stats.json</code>, aby rozpocząć analizę, albo pobierz gotowiec ze serwera.
+            <p id="gateSubtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Otwórz gotowy zbiór danych z serwera, aby od razu przeglądać funkcje i słowa kluczowe.
             </p>
           </div>
         </div>
@@ -82,10 +89,36 @@
         </button>
       </div>
 
+      <!-- Primary Expected Action: Load Dataset From Server -->
+      <div class="rounded-2xl bg-indigo-950/35 border border-indigo-500/35 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            ZBIÓR Z SERWERA
+          </span>
+          <h3 class="text-sm sm:text-base font-semibold text-white">
+            Wyświetl zbiór danych z serwera
+          </h3>
+          <p class="text-xs text-slate-300/90">
+            Nie potrzebujesz własnego pliku - kliknij, aby otworzyć <code class="text-indigo-300">php_function_stats.json</code> z serwera i przejść do analizy.
+          </p>
+        </div>
+
+        <button
+          id="gateFetchLocalBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/30 transition shadow-lg shrink-0 cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-indigo-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+          <span id="gateFetchLocalLabel">Otwórz dane z serwera</span>
+        </button>
+      </div>
+
       <!-- Source Reference Link -->
       <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
         <span class="text-slate-400">
-          Źródło archiwum zbioru danych: <span class="text-slate-200 font-medium">ee-informatyk.pl</span>
+          Źródło archiwum zadań: <span class="text-slate-200 font-medium">ee-informatyk.pl</span>
         </span>
         <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium break-all">
           <span>https://ee-informatyk.pl/inf03-ee09/praktyka/</span>
@@ -93,46 +126,57 @@
         </a>
       </div>
 
-      <!-- Modal Status Message -->
+      <!-- Modal Error / Status Message -->
       <div id="gateErrorBox" class="hidden rounded-xl bg-rose-950/70 border border-rose-700/80 px-4 py-3 text-xs sm:text-sm text-rose-200"></div>
 
-      <!-- Drag-and-Drop & File Picker -->
-      <div id="dropZone" class="rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500/80 bg-slate-950/60 p-6 text-center transition cursor-pointer">
-        <input id="gateFileInput" type="file" accept=".json,application/json" class="hidden" />
-        <div class="mx-auto w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center mb-3">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
+      <!-- Secondary / Developer & Debug Section (Collapsed by default) -->
+      <details id="gateDeveloperDetails" class="rounded-2xl bg-slate-950/50 border border-slate-800/90 group">
+        <summary class="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition select-none">
+          <span class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono uppercase tracking-wider text-amber-300 border border-slate-700">
+              DEV / DEBUG
+            </span>
+            <span>Własny plik JSON lub wklejenie surowego JSON</span>
+          </span>
+          <span class="text-slate-500 group-open:rotate-180 transition-transform">▾</span>
+        </summary>
+
+        <div class="px-4 pb-4 pt-2 space-y-4 border-t border-slate-800/70">
+          <!-- Drag-and-Drop & File Picker -->
+          <div id="dropZone" class="rounded-xl border-2 border-dashed border-slate-700/90 hover:border-indigo-500/80 bg-slate-950/70 p-4 text-center transition cursor-pointer">
+            <input id="gateFileInput" type="file" accept=".json,application/json" class="hidden" />
+            <div class="mx-auto w-9 h-9 rounded-lg bg-slate-800/90 text-slate-300 flex items-center justify-center mb-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+            </div>
+            <p class="text-xs sm:text-sm font-medium text-slate-200">
+              Upuść własny <code class="text-indigo-300">php_function_stats.json</code> lub <span class="text-indigo-400 underline">wybierz plik</span>
+            </p>
+            <p class="text-[11px] text-slate-500 mt-1">
+              Dla debugowania / testowania niestandardowych plików JSON (<code>functions</code>, <code>keywords</code>, <code>metadata</code>, <code>trends_by_period</code>).
+            </p>
+          </div>
+
+          <!-- Raw JSON Paste Box & Apply Button -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="gatePasteTextarea" class="block text-xs font-medium text-slate-400">
+                Surowy JSON (debug / test)
+              </label>
+              <button id="gateApplyPasteBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition cursor-pointer">
+                <span id="gateApplyPasteLabel">Wczytaj wklejony JSON</span>
+              </button>
+            </div>
+            <textarea
+              id="gatePasteTextarea"
+              rows="4"
+              placeholder='{"metadata": {...}, "trends_by_period": {...}, "functions": {...}, "keywords": {...}}'
+              class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 p-3 text-xs font-mono text-slate-200 outline-none"
+            ></textarea>
+          </div>
         </div>
-        <p class="text-sm font-semibold text-white">
-          Upuść <code class="text-indigo-300">php_function_stats.json</code> tutaj lub <span class="text-indigo-400 underline">wybierz plik</span>
-        </p>
-        <p class="text-xs text-slate-400 mt-1">
-          Oczekiwany JSON zawiera obiekty <code>funkcji</code> i/lub <code>słów kluczowych</code> oraz opcjonalnie <code>metadata</code> i <code>trendów</code>.
-        </p>
-      </div>
-
-      <!-- Fetch Local JSON Button -->
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <button id="gateFetchLocalBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          <span>Pobierz ./php_function_stats.json (HTTP)</span>
-        </button>
-
-        <button id="gateApplyPasteBtn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow">
-          <span>Wczytaj wklejony JSON</span>
-        </button>
-      </div>
-
-      <!-- Raw JSON Paste Box -->
-      <div class="space-y-1.5">
-        <label for="gatePasteTextarea" class="block text-xs font-medium text-slate-400">
-          Lub wklej bezpośrednio surową zawartość JSON
-        </label>
-        <textarea id="gatePasteTextarea" rows="5" placeholder='{"metadata": {...}, "trends_by_period": {...}, "functions": {...}, "keywords": {...}}' class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 p-3 text-xs font-mono text-slate-200 outline-none"></textarea>
-      </div>
+      </details>
     </div>
   </div>
 
@@ -199,7 +243,7 @@
           Analiza funkcji PHP
         </h2>
         <p id="activeModeDescription" class="text-xs sm:text-sm text-slate-400">
-          Tylko funkcje, wywołania w przestrzeniach nazw oraz znormalizowane wywołania obiektowe <code>mysqli_*</code>. Słowa kluczowe nigdy nie są mieszane z tym widokiem.
+          Tylko funkcje, wywołania w przestrzeniach nazw oraz metody <code>mysqli_*</code>.
         </p>
       </div>
 
@@ -641,6 +685,181 @@
       </a>
     </div>
   </footer>
+
+  <!-- First-Visit Onboarding & Shortcuts Modal -->
+  <div
+      id="firstVisitShortcutsModal"
+      class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="firstVisitModalTitle"
+    >
+    <div class="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3.5">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+            POWITANIE I SKRÓTY
+          </span>
+          <h3 id="firstVisitModalTitle" class="text-lg font-bold text-white mt-1">
+            Szybki przewodnik i skróty klawiszowe
+          </h3>
+          <p id="firstVisitModalSubtitle" class="text-xs text-slate-400 mt-0.5">
+            Przeglądaj funkcje i słowa kluczowe PHP w zestawach egzaminacyjnych, sprawdzaj źródła plików i szybko nawiguj po widoku.
+          </p>
+        </div>
+        <button
+          id="closeFirstVisitModalBtn"
+          type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0"
+        >
+          Rozumiem
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300">
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Skróty
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Wyszukiwanie słow/funkcji</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">/ lub Ctrl+K</kbd>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Otwórz okno wyjaśnienia</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">g</kbd>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Następny / poprzedni element</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">j / k lub <br> ↑ / ↓</kbd>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Zamknij okno / wyczyść szukanie</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">Esc</kbd>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Zmień kategorie na funkcje</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">1</kbd>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg px-2.5 py-2">
+              <span class="text-slate-300">Zmień kategorie na słowa kluczowe</span>
+              <kbd class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-mono border border-slate-700">2</kbd>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-200 space-y-1">
+          <div class="font-semibold">Warto wiedzieć</div>
+          <p>
+            Funkcje i słowa kluczowe są utrzymywane w osobnych kategoriach, a kliknięcie dowolnego wiersza wyświetla po prawej stronie jego zestawy ZIP, linki do archiwum oraz wystąpienia w plikach <code class="font-mono">.php</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-3">
+        <span class="text-[11px] text-slate-500">
+          Wyświetlane jednorazowo przy pierwszej wizycie (zapisywane w pamięci przeglądarki).
+        </span>
+        <button
+          id="dismissFirstVisitModalBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+        >
+          Rozpocznij
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FIRST_VISIT_SEEN_KEY = "php_dataset_explorer_seen_guide_v1";
+    /**
+     * Returns true if any blocking modal is currently visible.
+     */
+    function getOpenModalElement() {
+      const modalIds = ["firstVisitShortcutsModal", "phpDocModal", "setDetailModal", "jsonGateModal"];
+      for (const id of modalIds) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) {
+          return el;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Marks the first-visit guide as seen and hides the modal.
+     */
+    function dismissFirstVisitModal() {
+      try {
+        localStorage.setItem(FIRST_VISIT_SEEN_KEY, "1");
+      } catch (_) {}
+      const modal = document.getElementById("firstVisitShortcutsModal");
+      if (modal) {
+        modal.classList.add("hidden");
+      }
+    }
+
+    /**
+     * Shows the onboarding/shortcuts modal on the user's first visit to the page.
+     */
+    function initFirstVisitModal() {
+      const modal = document.getElementById("firstVisitShortcutsModal");
+      if (!modal) return;
+
+      const closeBtn = document.getElementById("closeFirstVisitModalBtn");
+      const confirmBtn = document.getElementById("dismissFirstVisitModalBtn");
+
+      if (closeBtn) {
+        closeBtn.addEventListener("click", dismissFirstVisitModal);
+      }
+      if (confirmBtn) {
+        confirmBtn.addEventListener("click", dismissFirstVisitModal);
+      }
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) {
+          dismissFirstVisitModal();
+        }
+      });
+
+      let alreadySeen = false;
+      try {
+        alreadySeen = localStorage.getItem(FIRST_VISIT_SEEN_KEY) === "1";
+      } catch (_) {
+        alreadySeen = false;
+      }
+
+      if (!alreadySeen) {
+        modal.classList.remove("hidden");
+      }
+    }
+
+    initFirstVisitModal();
+  </script>
+
+  <script>
+    // Keeps existing `#gateFetchLocalBtn`, `#dropZone`, `#gateFileInput`,
+    // `#gatePasteTextarea`, and `#gateApplyPasteBtn` IDs compatible with your loader JS.
+    // If you want to open `#gateDeveloperDetails` automatically when fetching fails
+    // (for example on file://), call:
+    //   document.getElementById("gateDeveloperDetails")?.setAttribute("open", "");
+    (function () {
+      const fetchBtn = document.getElementById("gateFetchLocalBtn");
+      const devDetails = document.getElementById("gateDeveloperDetails");
+      const errorBox = document.getElementById("gateErrorBox");
+
+      if (!fetchBtn || !devDetails || !errorBox) return;
+
+      // Reveal the dev/debug options if a fetch error is shown
+      const observer = new MutationObserver(() => {
+        if (!errorBox.classList.contains("hidden")) {
+          devDetails.setAttribute("open", "");
+        }
+      });
+      observer.observe(errorBox, { attributes: true, attributeFilter: ["class"] });
+    })();
+  </script>
 
   <script>
     // =========================================================================
@@ -1087,7 +1306,7 @@
         kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
         document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
         document.getElementById("activeModeDescription").innerHTML =
-          "Tylko funkcje, wywołania w przestrzeniach nazw oraz znormalizowane wywołania obiektowe <code>mysqli_*</code>. Słowa kluczowe nigdy nie są mieszane z tym widokiem.";
+          "Tylko funkcje, wywołania w przestrzeniach nazw oraz metody <code>mysqli_*</code>.";
         document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
         document.getElementById("nameColumnHeader").textContent = "Funkcja";
       } else {
@@ -3571,6 +3790,242 @@
       state.selectedItemName = name;
       renderAll();
     });
+  </script>
+
+  <!-- ==========================================================================
+     Keyboard Shortcuts Module for PHP Dataset Explorer
+     Drop this <script> near the bottom of your dashboard HTML.
+     Handles:
+       - `/` (and `Ctrl+K` / `Cmd+K`): Focus & select `#searchInput` (with a tiny
+         note/guard if a browser intercepts `/` for Quick Find).
+       - `g` (or `?` when not typing): Open/expand the PHP explanation popup
+         for the currently selected function/keyword.
+       - `j` / `k` (or `ArrowDown` / `ArrowUp` outside inputs/modals): Move
+         selection up/down across visible ranking rows.
+       - `Escape`: Close open modals (#phpDocModal, #setDetailModal,
+         #jsonGateModal when dataset loaded) or blur/clear search if focused.
+     ========================================================================== -->
+  <script>
+    /**
+     * Checks whether the event target is an interactive text/form field where
+     * single-character shortcuts should not trigger.
+     */
+    function isTypingInFormField(target) {
+      if (!target) return false;
+      const tag = String(target.tagName || "").toLowerCase();
+      return (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        Boolean(target.isContentEditable)
+      );
+    }
+
+    /**
+     * Returns true if any blocking modal is currently visible.
+     */
+    function getOpenModalElement() {
+      const modalIds = ["phpDocModal", "setDetailModal", "jsonGateModal"];
+      for (const id of modalIds) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) {
+          return el;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Opens the PHP explanation modal for the currently selected item, falling back
+     * to the first visible row in `#rankingsTableBody` if none is selected yet.
+     */
+    function triggerExplanationPopup(stateRef = typeof state !== "undefined" ? state : {}) {
+      let targetName = stateRef?.selectedItemName || null;
+      if (!targetName) {
+        const firstRow = document.querySelector("#rankingsTableBody [data-row-name], #rankingsTableBody [data-lb-row]");
+        if (firstRow) {
+          targetName = firstRow.getAttribute("data-row-name") || firstRow.getAttribute("data-lb-row");
+          if (stateRef && targetName) {
+            stateRef.selectedItemName = targetName;
+          }
+        }
+      }
+
+      if (typeof openPhpDocModal === "function") {
+        openPhpDocModal(targetName);
+        return true;
+      }
+
+      const expandBtn = document.getElementById("openPhpDocModalBtn");
+      if (expandBtn && !expandBtn.disabled) {
+        expandBtn.click();
+        return true;
+      }
+
+      return false;
+    }
+
+    /**
+     * Steps selection up (`delta = -1`) or down (`delta = +1`) through the
+     * currently rendered ranking rows.
+     */
+    function stepRankingSelection(delta, stateRef = typeof state !== "undefined" ? state : {}) {
+      const rows = Array.from(
+        document.querySelectorAll("#rankingsTableBody tr[data-row-name], #rankingsTableBody tr[data-lb-row]")
+      );
+      if (rows.length === 0) return;
+
+      const names = rows
+        .map((r) => r.getAttribute("data-row-name") || r.getAttribute("data-lb-row"))
+        .filter(Boolean);
+
+      if (names.length === 0) return;
+
+      const currentIdx = stateRef?.selectedItemName ? names.indexOf(stateRef.selectedItemName) : -1;
+      let nextIdx;
+      if (currentIdx === -1) {
+        nextIdx = delta > 0 ? 0 : names.length - 1;
+      } else {
+        nextIdx = Math.max(0, Math.min(names.length - 1, currentIdx + delta));
+      }
+
+      const nextName = names[nextIdx];
+      if (!nextName) return;
+
+      if (typeof selectItem === "function") {
+        selectItem(nextName);
+      } else if (stateRef) {
+        stateRef.selectedItemName = nextName;
+        if (typeof renderAll === "function") renderAll();
+      }
+
+      const activeRow = rows[nextIdx];
+      if (activeRow && typeof activeRow.scrollIntoView === "function") {
+        activeRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    /**
+     * Focuses `#searchInput` and selects its existing text so typing immediately
+     * replaces the previous filter query.
+     */
+    function focusSearchShortcut(event) {
+      const searchInput = document.getElementById("searchInput");
+      if (!searchInput) return false;
+
+      // Prevent default on `/` so the character isn't typed into the box or hijacked
+      // by browser Quick Find (note: in Firefox with `accessibility.typeaheadfind`
+      // enabled, `/` may still open Quick Find before page scripts run).
+      event.preventDefault();
+      searchInput.focus({ preventScroll: false });
+      if (typeof searchInput.select === "function") {
+        searchInput.select();
+      }
+      return true;
+    }
+
+    function initKeyboardShortcuts(stateRef = typeof state !== "undefined" ? state : {}) {
+      document.addEventListener("keydown", (e) => {
+        if (e.defaultPrevented) return;
+
+        const typing = isTypingInFormField(e.target);
+        const openModal = getOpenModalElement();
+
+        // Escape: close top modal or exit/clear search input
+        if (e.key === "Escape") {
+          const docModal = document.getElementById("phpDocModal");
+          if (docModal && !docModal.classList.contains("hidden")) {
+            e.preventDefault();
+            const closeDocBtn = document.getElementById("closePhpDocModalBtn");
+            if (closeDocBtn) closeDocBtn.click();
+            else docModal.classList.add("hidden");
+            return;
+          }
+
+          const setModal = document.getElementById("setDetailModal");
+          if (setModal && !setModal.classList.contains("hidden")) {
+            e.preventDefault();
+            const closeSetBtn = document.getElementById("closeSetModalBtn");
+            if (closeSetBtn) closeSetBtn.click();
+            else setModal.classList.add("hidden");
+            return;
+          }
+
+          const gateModal = document.getElementById("jsonGateModal");
+          if (gateModal && !gateModal.classList.contains("hidden") && stateRef?.dataset) {
+            e.preventDefault();
+            gateModal.classList.add("hidden");
+            return;
+          }
+
+          const searchInput = document.getElementById("searchInput");
+          if (document.activeElement === searchInput) {
+            e.preventDefault();
+            if (searchInput.value) {
+              searchInput.value = "";
+              searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            searchInput.blur();
+            return;
+          }
+          return;
+        }
+
+        // Ctrl+K or Cmd+K: reliable cross-browser search focus (great backup when
+        // Firefox Quick Find intercepts `/`)
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === "k") {
+          if (!openModal || openModal.id === "jsonGateModal" && !stateRef?.dataset) {
+            focusSearchShortcut(e);
+          }
+          return;
+        }
+
+        // Do not trigger single-key shortcuts while typing or with modifier keys
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) {
+          return;
+        }
+
+        // `/` focuses the search input
+        if (e.key === "/") {
+          focusSearchShortcut(e);
+          return;
+        }
+
+        // If a modal is open, let modal-specific handlers manage keys
+        if (openModal) {
+          return;
+        }
+
+        // `g` opens the explanation popup for the selected function/keyword
+        if (String(e.key).toLowerCase() === "g" || e.shiftKey && e.key === "?") {
+          if (triggerExplanationPopup(stateRef)) {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        // `j` / `ArrowDown` -> next ranking row; `k` / `ArrowUp` -> previous row
+        if (e.key === "j" || e.key === "ArrowDown") {
+          e.preventDefault();
+          stepRankingSelection(1, stateRef);
+          return;
+        }
+        if (e.key === "k" || e.key === "ArrowUp") {
+          e.preventDefault();
+          stepRankingSelection(-1, stateRef);
+        }
+
+        if (e.key === "1"){
+          state.activeMode = "functions";
+          renderAll();
+        } else if(e.key === "2"){
+          state.activeMode = "keywords";
+          renderAll();
+        }
+      });
+    }
+
+    initKeyboardShortcuts(typeof state !== "undefined" ? state : {});
   </script>
 </body>
 </html>
