@@ -3994,6 +3994,16 @@
     }
 
     function initKeyboardShortcuts(stateRef = typeof state !== "undefined" ? state : {}) {
+      const pressedKeys = new Set();
+
+      window.addEventListener("blur", () => {
+        pressedKeys.clear();
+      });
+
+      document.addEventListener("keyup", (e) => {
+        pressedKeys.delete(e.key);
+      });
+
       document.addEventListener("keydown", (e) => {
         if (e.defaultPrevented) return;
 
@@ -4054,6 +4064,8 @@
           return;
         }
 
+        pressedKeys.add(e.key);
+        
         // `/` focuses the search input
         if (e.key === "/") {
           focusSearchShortcut(e);
@@ -4084,13 +4096,21 @@
           stepRankingSelection(-1, stateRef);
         }
 
-        if (e.key === "1"){
+        if (pressedKeys.has("1") && pressedKeys.has("2")) {
+          if (state.activeMode !== "all") {
+            state.activeMode = "all";
+            renderAll();
+          }
+          return;
+        }
+
+        if (e.key === "1" && state.activeMode !== "functions"){
           state.activeMode = "functions";
           renderAll();
-        } else if(e.key === "2"){
+        } else if(e.key === "2" && state.activeMode !== "keywords"){
           state.activeMode = "keywords";
-          renderAll();
-        } else if(e.key === "3"){
+          renderAll();  
+        } else if(e.key === "3" && state.activeMode !== "all"){
           state.activeMode = "all";
           renderAll();
         }
