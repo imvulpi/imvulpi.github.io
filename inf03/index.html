@@ -1209,13 +1209,22 @@
       }
 
       const { bucketItems } = computeTier2ScopeAndBucket(stateRef);
+      const terms = searchQuery
+        .split(",")
+        .map((term) => term.trim().toLocaleLowerCase())
+        .filter(Boolean);
+      console.log(terms);
       const filtered = bucketItems.filter((item) => {
         if (item.calls <= 0 && item.fileCount <= 0 && item.setsCount <= 0) {
           return false;
         }
-        if (searchQuery && !String(item.name || "").toLowerCase().includes(searchQuery)) {
+
+        const target = item.name.toLocaleLowerCase();
+        const isExcluded = !terms.some((term) => target.includes(term));
+        if(searchQuery && isExcluded){
           return false;
         }
+
         return true;
       });
 
