@@ -837,23 +837,6 @@
       }
     }
 
-    // Shows Developer Details when fetching from server fails. 
-    (function () {
-      const fetchBtn = document.getElementById("gateFetchLocalBtn");
-      const devDetails = document.getElementById("gateDeveloperDetails");
-      const errorBox = document.getElementById("gateErrorBox");
-
-      if (!fetchBtn || !devDetails || !errorBox) return;
-
-      // Reveal the dev/debug options if a fetch error is shown
-      const observer = new MutationObserver(() => {
-        if (!errorBox.classList.contains("hidden")) {
-          devDetails.setAttribute("open", "");
-        }
-      });
-      observer.observe(errorBox, { attributes: true, attributeFilter: ["class"] });
-    })();
-
     initFirstVisitModal();
   </script>
 
