@@ -232,9 +232,6 @@
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs uppercase tracking-wider font-semibold text-indigo-400">
-            Izolowane kategorie
-          </span>
           <span id="summaryModePill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
             PODSUMOWANIE FILTROWANE
           </span>
@@ -242,31 +239,31 @@
         <h2 id="activeModeHeading" class="text-base sm:text-lg font-semibold text-white">
           Analiza funkcji PHP
         </h2>
-        <p id="activeModeDescription" class="text-xs sm:text-sm text-slate-400">
-          Tylko funkcje, wywołania w przestrzeniach nazw oraz metody <code>mysqli_*</code>.
+        <p id="activeModeDescription" class="text-xs sm:text-sm leading-5 text-slate-400">
+          Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3 self-start lg:self-center">
         <!-- Filtered vs. Overall Switch -->
-        <div role="group" aria-label="Zakres podsumowania" class="inline-grid grid-cols-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
-          <button id="scopeFilteredBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-slate-950 shadow">
+        <div role="group" aria-label="Zakres podsumowania" class="inline-grid grid-cols-2 items-center p-1 rounded-xl bg-slate-950 border border-slate-800 shrink-0">
+          <button id="scopeFilteredBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-amber-500 text-slate-950 cursor-pointer">
             Filtrowane
           </button>
-          <button id="scopeOverallBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
+          <button id="scopeOverallBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-400 hover:text-white cursor-pointer">
             Ogólne
           </button>
         </div>
 
-        <!-- Functions vs. Keywords Switch -->
-        <div role="tablist" aria-label="Kategoria analizy" class="inline-grid grid-cols-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
-          <button id="modeFunctionsBtn" role="tab" aria-selected="true" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow">
+        <!-- Toggleable Category Switch (Both active = "all") -->
+        <div role="group" aria-label="Kategoria analizy" class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 shrink-0">
+          <button id="modeFunctionsBtn" aria-pressed="true" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center justify-center gap-2 bg-indigo-600 text-white cursor-pointer">
             <span>Funkcje</span>
-            <span id="funcCountPill" class="px-2 py-0.5 text-xs rounded-full bg-indigo-950/70 text-indigo-200">0</span>
+            <span id="funcCountPill" class="px-2 py-0.5 text-xs leading-4 rounded-full bg-indigo-950/70 text-indigo-200 tabular-nums">0</span>
           </button>
-          <button id="modeKeywordsBtn" role="tab" aria-selected="false" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white">
+          <button id="modeKeywordsBtn" aria-pressed="false" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer">
             <span>Słowa kluczowe</span>
-            <span id="kwCountPill" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300">0</span>
+            <span id="kwCountPill" class="px-2 py-0.5 text-xs leading-4 rounded-full bg-slate-800 text-slate-300 tabular-nums">0</span>
           </button>
         </div>
       </div>
@@ -632,9 +629,9 @@
         </div>
 
         <!-- 1. Inline Reference Card (drop inside #detailInspector above #detailSetsContainer) -->
-        <div id="phpDocInlineCard" class="rounded-xl bg-indigo-950/30 border border-indigo-500/25 p-3.5 space-y-2.5">
+        <div id="phpDocInlineCard" class="rounded-xl border p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span id="phpDocInlineTag" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+            <span id="phpDocInlineTag" class="text-[11px] font-semibold uppercase tracking-wider">
               Szybki opis i przykład
             </span>
             <div class="flex items-center gap-2">
@@ -1003,7 +1000,7 @@
       }
 
       const lookup = new Map();
-      const bucket = dataset[activeMode] || {};
+      const bucket = getDatasetMode(activeMode) || {};
 
       try {
         for (const [itemName, entry] of Object.entries(bucket)) {
@@ -1043,7 +1040,7 @@
     function getTier2CacheKey(stateRef = state) {
       return [
         stateRef.dataset ? "ds" : "none",
-        stateRef.activeMode || "functions",
+        stateRef.activeMode || "all",
         stateRef.summaryScope || "filtered",
         stateRef.fromPeriod || "MIN",
         stateRef.toPeriod || "MAX",
@@ -1080,6 +1077,10 @@
         return false;
       }
       return true;
+    }
+
+    function getDatasetMode(activeMode, stateRef = state){
+      return activeMode == "all" ? { ...stateRef.dataset["functions"], ...stateRef.dataset["keywords"]} : stateRef.dataset[activeMode];
     }
 
     function computeTier2ScopeAndBucket(stateRef = state) {
@@ -1143,7 +1144,7 @@
         hasScope,
       };
 
-      const rawBucket = dataset[stateRef.activeMode] || {};
+      const rawBucket = getDatasetMode(stateRef.activeMode) || {};
       const bucketItems = [];
 
       try {
@@ -1213,7 +1214,6 @@
         .split(",")
         .map((term) => term.trim().toLocaleLowerCase())
         .filter(Boolean);
-      console.log(terms);
       const filtered = bucketItems.filter((item) => {
         if (item.calls <= 0 && item.fileCount <= 0 && item.setsCount <= 0) {
           return false;
@@ -1270,7 +1270,7 @@
     const state = {
       dataset: null, // Strictly null until valid JSON is loaded by user
       sourceLabel: "", // Name of the loaded JSON dataset
-      activeMode: "functions", // "functions" | "keywords"
+      activeMode: "all", // "functions" | "keywords" | "all"
       summaryScope: "filtered", // "filtered" | "overall"
       trendMetric: "pct", // "pct" | "calls"
       trendLimit: DEFAULT_TREND_LIMIT, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
@@ -1307,7 +1307,6 @@
       renderKPIs(filteredItems, state);
       renderTrendSection(filteredItems);
       renderTable(filteredItems, state);
-      renderDetailInspector(filteredItems, state);
       renderPieChart(filteredItems, state);
       renderLikelinessPanel(filteredItems, state);
       renderLeaderboard(filteredItems, state);
@@ -1328,7 +1327,6 @@
       const cachedItems = computeTier3FilteredAndSorted(stateRef);
       renderPieChart(cachedItems, stateRef);
       renderTable(cachedItems, stateRef);
-      renderDetailInspector(cachedItems, stateRef);
       renderLikelinessPanel(cachedItems, stateRef);
       renderPhpReference(stateRef.selectedItemName, stateRef, cachedItems);
       renderLeaderboard(cachedItems, state);
@@ -1393,11 +1391,7 @@
       const examSelect = document.getElementById("examFilter");
       if (examSelect) examSelect.value = "ALL";
 
-      if (Object.keys(state.dataset.functions).length === 0 && Object.keys(state.dataset.keywords).length > 0) {
-        state.activeMode = "keywords";
-      } else if (Object.keys(state.dataset.functions).length > 0) {
-        state.activeMode = "functions";
-      }
+      state.activeMode = "all";
 
       document.getElementById("jsonGateModal").classList.add("hidden");
       clearGateError();
@@ -1605,6 +1599,20 @@
       const slug = baseName.replace(/\.zip$/i, "");
       return `${EE_INFORMATYK_BASE_URL}${encodeURIComponent(slug)}`;
     }
+
+    function getModeAccent(){
+      switch (state.activeMode) {
+        case "all": return "amber";
+        case "keywords": return "emerald";
+        default:
+          return "indigo";
+      }
+    }
+
+    function setTripleAccentColor(element, correctAccent, accentClasses){
+      element.classList.remove(...accentClasses);
+      element.classList.add(...correctAccent);
+    }
   </script>
 
   <!-- Header/Mode Rendering/Other -->
@@ -1615,24 +1623,35 @@
 
     function bindControlStripControls(){
       // Functions vs Keywords Switch
-      document.getElementById("modeFunctionsBtn").addEventListener("click", () => {
-          if (state.activeMode !== "functions") {
-            state.activeMode = "functions";
-            state.selectedItemName = null;
-            state.activeTrendSeries = [];
-            renderAll();
-          }
+      document.getElementById("modeFunctionsBtn")?.addEventListener("click", () => {
+          const nextMode =
+            state.activeMode === "all"
+              ? "keywords"
+              : state.activeMode === "keywords"
+                ? "all"
+                : "functions";
+
+          if (state.activeMode === nextMode) return;
+          state.activeMode = nextMode;
+          state.selectedItemName = null;
+          state.activeTrendSeries = [];
+          renderAll();
         });
 
-        document.getElementById("modeKeywordsBtn").addEventListener("click", () => {
-          if (state.activeMode !== "keywords") {
-            state.activeMode = "keywords";
-            state.selectedItemName = null;
-            state.activeTrendSeries = [];
-            renderAll();
-          }
-      });
+        document.getElementById("modeKeywordsBtn")?.addEventListener("click", () => {
+          const nextMode =
+            state.activeMode === "all"
+              ? "functions"
+              : state.activeMode === "functions"
+                ? "all"
+                : "keywords";
 
+          if (state.activeMode === nextMode) return;
+          state.activeMode = nextMode;
+          state.selectedItemName = null;
+          state.activeTrendSeries = [];
+          renderAll();
+        });
 
       // Filtered vs. Overall Summary Switch
       document.getElementById("scopeFilteredBtn").addEventListener("click", () => {
@@ -1689,27 +1708,44 @@
       }
 
       const isFunc = stateRef.activeMode === "functions";
+      const isKw = stateRef.activeMode === "keywords";
+      const isAll = stateRef.activeMode === "all";
+
+      const funcActive = isFunc || isAll;
+      const kwActive = isKw || isAll;
+
       const funcBtn = document.getElementById("modeFunctionsBtn");
       const kwBtn = document.getElementById("modeKeywordsBtn");
-      funcBtn.setAttribute("aria-selected", String(isFunc));
-      kwBtn.setAttribute("aria-selected", String(!isFunc));
 
-      if (isFunc) {
-        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow cursor-pointer";
-        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
-        document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
+      funcBtn.setAttribute("aria-pressed", String(funcActive));
+      kwBtn.setAttribute("aria-pressed", String(kwActive));
+
+      funcBtn.className = funcActive
+        ? "px-3.5 py-2 rounded-lg text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap flex items-center justify-center gap-2 bg-indigo-600 text-white cursor-pointer"
+        : "px-3.5 py-2 rounded-lg text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
+
+      kwBtn.className = kwActive
+        ? "px-3.5 py-2 rounded-lg text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap flex items-center justify-center gap-2 bg-emerald-600 text-white cursor-pointer"
+        : "px-3.5 py-2 rounded-lg text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
+
+      if (isAll) {
+        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych i funkcji PHP";
         document.getElementById("activeModeDescription").innerHTML =
-          "Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe <code>mysqli_*</code>.";
-        document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
-        document.getElementById("nameColumnHeader").textContent = "Funkcja";
-      } else {
-        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-600 text-white shadow cursor-pointer";
-        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
+          "Konstrukcje językowe, słowa kluczowe i funkcje PHP.";
+        document.getElementById("tableHeading").textContent = "Ranking słów kluczowych i funkcji PHP";
+        document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe i funkcja";
+      } else if (isKw) {
         document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych PHP (oddzielna kategoria)";
         document.getElementById("activeModeDescription").innerHTML =
           "Konstrukcje językowe i słowa kluczowe analizowane niezależnie od funkcji.";
         document.getElementById("tableHeading").textContent = "Ranking słów kluczowych PHP";
         document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe";
+      } else {
+        document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
+        document.getElementById("activeModeDescription").innerHTML =
+          "Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe.";
+        document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
+        document.getElementById("nameColumnHeader").textContent = "Funkcja";
       }
     }
   </script>
@@ -1730,7 +1766,18 @@
         const base = labels[key] || key;
         const isActive = key === stateRef.sortBy;
         th.textContent = isActive ? `${base} ▼` : base;
-        th.classList.toggle("text-indigo-300", isActive);
+        const accentClasses = ["text-amber-300", "text-indigo-300", "text-emerald-300"];
+        const correctColor =
+          state.activeMode === "all"
+            ? "text-amber-300"
+            : state.activeMode === "functions"
+              ? "text-indigo-300"
+              : "text-emerald-300";
+
+        th.classList.remove(...accentClasses);
+        if (isActive) {
+          th.classList.add(correctColor);
+        }
         th.classList.toggle("text-slate-400", !isActive);
       });
     }
@@ -1742,7 +1789,7 @@
 
       updateSortColumnIndicators(stateRef);
       const tbody = document.getElementById("rankingsTableBody");
-      const modeLabel = stateRef.activeMode === "functions" ? "funkcji" : "słów kluczowych";
+      const modeLabel = stateRef.activeMode === "all" ? "funkcji i słow kluczowych" : (stateRef.activeMode === "functions" ? "funkcji" : "słow kluczowych");
       const isFiltered = stateRef.summaryScope === "filtered";
       const { totalFiles, totalZips } = getScopeDenominators(stateRef);
 
@@ -1780,7 +1827,7 @@
         return;
       }
 
-      const accentBar = stateRef.activeMode === "functions" ? "bg-indigo-400" : "bg-emerald-400";
+      const accentBar = `bg-${getModeAccent()}-400`;
 
       tbody.innerHTML = items
         .map((item, idx) => {
@@ -1903,7 +1950,7 @@
             filesWithItem = pStats.files;
           }
         } else {
-          const entry = dataset[stateRef.activeMode]?.[name];
+          const entry = getDatasetMode(stateRef.activeMode)?.[name];
           for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
             const zMeta = zipMetaMap.get(zipName) || {};
             const zPeriod = zOcc?.period || zMeta.period;
@@ -1924,12 +1971,12 @@
         return Number(((filesWithItem / periodTotalFiles) * 100).toFixed(2));
       }
 
-      const trendItem = dataset.trends_by_period?.[stateRef.activeMode]?.[period]?.items?.[name];
+      const trendItem = stateRef.activeMode === "all" ? cacheStore.tier1.allPeriods :  dataset.trends_by_period?.[stateRef.activeMode]?.[period]?.items?.[name];
       return trendItem ? Number(trendItem.pct_of_period_files || 0) : 0;
     }
 
     function ensureTrendSeriesSelection(filteredItems, stateRef = state) {
-      const available = new Set(Object.keys(stateRef.dataset?.[stateRef.activeMode] || {}));
+      const available = new Set(Object.keys(getDatasetMode(stateRef.activeMode) || {}));
       stateRef.activeTrendSeries = stateRef.activeTrendSeries.filter((n) => available.has(n));
 
       if (stateRef.activeTrendSeries.length === 0) {
@@ -1960,7 +2007,7 @@
       const chipsContainer = document.getElementById("trendSeriesChips");
       const svg = document.getElementById("trendSvgChart");
       const picker = document.getElementById("obscureTrendPicker");
-      const modeLabel = state.activeMode === "functions" ? "Funkcje" : "Słowa kluczowe";
+      const modeLabel = state.activeMode === "all" ? "Funkcji i Słow kluczowych" : (state.activeMode === "functions" ? "Funkcji" : "Słow kluczowych");
       const metricLabel = state.trendMetric === "pct" ? "% plików PHP w okresie" : "Wywołania";
 
       document.getElementById("trendChartTitle").textContent = `Trend: ${modeLabel} (${metricLabel})`;
@@ -1975,7 +2022,7 @@
         pctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
       }
 
-      const allBucketNames = Object.keys(state.dataset?.[state.activeMode] || {}).sort((a, b) =>
+      const allBucketNames = Object.keys(getDatasetMode(state.activeMode) || {}).sort((a, b) =>
         a.localeCompare(b)
       );
       picker.innerHTML = `<option value="">+ Dodaj pozycję do wykresu...</option>`;
@@ -2106,6 +2153,8 @@
       const showMoreBtn = document.getElementById("showMoreTrendsBtn");
       const matrixLabel = document.getElementById("trendMatrixLabel");
 
+      setTripleAccentColor(showMoreBtn, [`text-${getModeAccent()}-300`], [`text-amber-300`, `text-indigo-300`, `text-emerald-300`])
+
       const orderedForMatrix = Array.from(
         new Set([...state.activeTrendSeries, ...items.map((i) => i.name)])
       );
@@ -2134,7 +2183,7 @@
 
       matrixHead.innerHTML = `
         <tr>
-          <th class="py-2.5 px-3 sticky left-0 bg-slate-950 z-10">${state.activeMode === "functions" ? "Funkcja" : "Słowo kluczowe"}</th>
+          <th class="py-2.5 px-3 sticky left-0 bg-slate-950 z-10">${state.activeMode === "all" ? "Funkcji i Słow kluczowych" : (state.activeMode === "functions" ? "Funkcji" : "Słow kluczowych")}</th>
           ${periods.map((p) => `<th class="py-2.5 px-2.5 text-right whitespace-nowrap">${escapeHtml(p)}</th>`).join("")}
         </tr>
       `;
@@ -2166,138 +2215,6 @@
           selectItem(tr.getAttribute("data-matrix-item"));
         });
       });
-    }
-  </script>
-
-  <!-- Detail Inspector Rendering/Other -->
-  <script>
-    function renderDetailInspector(filteredItems = null, stateRef = state) {
-      const items = Array.isArray(filteredItems)
-        ? filteredItems
-        : computeTier3FilteredAndSorted(stateRef);
-
-      const badge = document.getElementById("detailKindBadge");
-      const covBadge = document.getElementById("detailCoverageBadge");
-      const nameEl = document.getElementById("detailItemName");
-      const summaryEl = document.getElementById("detailSummaryLine");
-      const container = document.getElementById("detailSetsContainer");
-
-      const isKeywords = stateRef.activeMode === "keywords";
-      const rawBucket = stateRef.dataset?.[stateRef.activeMode] || {};
-
-      if (!stateRef.selectedItemName || !rawBucket[stateRef.selectedItemName]) {
-        stateRef.selectedItemName = items[0]?.name || null;
-      }
-
-      const selectedName = stateRef.selectedItemName;
-      if (!selectedName || !rawBucket[selectedName]) {
-        if (badge) badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
-        if (covBadge) covBadge.textContent = "";
-        if (nameEl) nameEl.textContent = "Nie wybrano elementu";
-        if (summaryEl) summaryEl.textContent = "Zmień filtry lub wybierz pozycję z tabeli.";
-        container.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">Brak danych do wyświetlenia.</div>`;
-        return;
-      }
-
-      const activeItemObj = items.find((i) => i.name === selectedName);
-      const { totalFiles, totalZips } = getScopeDenominators(stateRef);
-      const entry = rawBucket[selectedName];
-
-      const calls = activeItemObj ? activeItemObj.calls : Number(entry.total_calls || 0);
-      const files = activeItemObj ? activeItemObj.fileCount : Number(entry.file_count || 0);
-      const sets = activeItemObj ? activeItemObj.setsCount : Object.keys(entry.zip_sets || {}).length;
-      const pctFiles = activeItemObj
-        ? activeItemObj.pctOfFiles
-        : totalFiles > 0 ? (files / totalFiles) * 100 : 0;
-      const pctSets = activeItemObj
-        ? activeItemObj.pctOfSets
-        : totalZips > 0 ? (sets / totalZips) * 100 : 0;
-
-      if (badge) {
-        badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
-        badge.className = isKeywords
-          ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-          : "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
-      }
-      if (covBadge) {
-        covBadge.textContent = `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`;
-      }
-      if (nameEl) nameEl.textContent = selectedName;
-      if (summaryEl) {
-        summaryEl.textContent = `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`;
-      }
-
-      const { zipMetaMap } = buildTier1DatasetBase(stateRef.dataset);
-      const zipEntries = Object.entries(entry.zip_sets || {}).filter(([zipName, zData]) =>
-        matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef)
-      );
-
-      if (zipEntries.length === 0) {
-        container.innerHTML = `
-          <div class="text-sm text-slate-400 py-8 text-center bg-slate-950/50 rounded-xl border border-slate-800/80">
-            Brak wystąpień pasujących do aktywnego zakresu.
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = zipEntries
-        .map(([zipName, zData]) => {
-          const archiveUrl = buildEeInformatykZipUrl(zipName);
-          const metaParts = [];
-          if (zData.period) metaParts.push(`Okres: ${zData.period}`);
-          if (zData.set_number) metaParts.push(`Zestaw #${zData.set_number}`);
-          if (zData.exam_code) metaParts.push(`Egzamin: ${zData.exam_code}`);
-
-          const fileRows = Object.entries(zData.files || {})
-            .map(([filePath, fData]) => {
-              const sources = Array.isArray(fData.sources) ? fData.sources : [];
-              const sourceBadges = sources
-                .map((src) => {
-                  const isFallback = src.includes("fallback") || src.includes("untracked");
-                  const cls = isFallback
-                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                    : "bg-slate-800 text-slate-300 border-slate-700";
-                  return `<span class="inline-block px-2 py-0.5 rounded text-[11px] font-mono border ${cls}">${escapeHtml(src)}</span>`;
-                })
-                .join(" ");
-
-              return `
-                <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="font-mono text-slate-200 break-all">${escapeHtml(filePath)}</span>
-                    <span class="font-semibold text-indigo-300 shrink-0">${Number(fData.calls || 0)} wyw.</span>
-                  </div>
-                  ${sourceBadges ? `<div class="flex flex-wrap gap-1.5">${sourceBadges}</div>` : ""}
-                </div>
-              `;
-            })
-            .join("");
-
-          return `
-            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5 space-y-2.5">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div class="space-y-1 min-w-0">
-                  <div class="font-mono text-xs sm:text-sm font-semibold text-white break-all">
-                    ${escapeHtml(zipName)}
-                  </div>
-                  <a href="${escapeAttr(archiveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 underline break-all">
-                    <span>Otwórz na ee-informatyk.pl</span>
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 shrink-0">
-                  ${Number(zData.calls || 0)} wyw.
-                </span>
-              </div>
-              ${metaParts.length > 0 ? `<div class="text-xs text-slate-400">${escapeHtml(metaParts.join(" • "))}</div>` : ""}
-              <div class="space-y-2 pt-1">
-                ${fileRows || `<div class="text-xs text-slate-500">Brak wpisów plików.</div>`}
-              </div>
-            </div>
-          `;
-        })
-        .join("");
     }
   </script>
 
@@ -2343,12 +2260,15 @@
         document.getElementById("kpiPeriodsCount").textContent = "0 okresów";
       }
 
+      let kpiTopCoverageEl = document.getElementById("kpiTopCoverage");
+      setTripleAccentColor(kpiTopCoverageEl, [`text-${getModeAccent()}-400`], ["text-amber-400", "text-indigo-400", "text-emerald-400"])
+
       if (filteredItems.length > 0) {
         const top = filteredItems[0];
-        document.getElementById("kpiTopCoverage").textContent = `${top.pctOfFiles.toFixed(1)}%`;
+        kpiTopCoverageEl.textContent = `${top.pctOfFiles.toFixed(1)}%`;
         document.getElementById("kpiTopName").textContent = `${top.name} (${top.pctOfSets.toFixed(1)}% zestawów)`;
       } else {
-        document.getElementById("kpiTopCoverage").textContent = "0.0%";
+        kpiTopCoverageEl.textContent = "0.0%";
         document.getElementById("kpiTopName").textContent = "Brak pasujących elementów";
       }
     }
@@ -2489,7 +2409,7 @@
       const titleEl = document.getElementById("pieChartTitle");
       if (!svg || !legend) return;
 
-      const modeLabel = stateRef?.activeMode === "keywords" ? "Słowa kluczowe" : "Funkcje";
+      const modeLabel = stateRef.activeMode === "all" ? "Funkcji i Słow kluczowych" : (stateRef.activeMode === "functions" ? "Funkcji" : "Słow kluczowych");
       const metricLabel =
         pieState.metric === "calls" ? "Wywołania" : pieState.metric === "files" ? "Pliki" : "Zestawy";
 
@@ -2740,7 +2660,7 @@
   <!-- TLDR/LIKELINESS Section Rendering/Other -->
   <script>
     function computeTldrStreak(itemName, stateRef) {
-      const rawEntry = stateRef?.dataset?.[stateRef?.activeMode]?.[itemName];
+      const rawEntry = getDatasetMode(stateRef.activeMode)?.[itemName];
       if (!rawEntry || !rawEntry.zip_sets) return { streak: 0, totalPeriods: 0 };
 
       const periodsWithItem = new Set();
@@ -2864,6 +2784,14 @@
       const noteEl = document.getElementById("tldrFetchPairNote");
       const listEl = document.getElementById("tldrRankingList");
       if (!highlightsEl || !listEl) return;
+
+      let accentColor = getModeAccent();
+      const tldrBadgeEl = document.getElementById("tldrBadge");
+      setTripleAccentColor(tldrBadgeEl, [`bg-${accentColor}-500/15`, `text-${accentColor}-300`, `border-${accentColor}-500/30`],
+        ["bg-amber-500/15", "text-amber-300", "border-amber-500/30", 
+        "bg-indigo-500/15", "text-indigo-300", "border-indigo-500/30", 
+        "bg-emerald-500/15", "text-emerald-300", "border-emerald-500/30"]
+      );
 
       const list = Array.isArray(items) ? items : [];
       if (noteEl) {
@@ -3041,44 +2969,52 @@
         const base = labels[key] || key;
         const isActive = key === leaderboardState.sortBy;
         th.textContent = isActive ? `${base} ▼` : base;
-        th.classList.toggle("text-indigo-300", isActive);
+        const accentClasses = ["text-amber-300", "text-indigo-300", "text-emerald-300"];
+        const correctColor =
+          state.activeMode === "all"
+            ? "text-amber-300"
+            : state.activeMode === "functions"
+              ? "text-indigo-300"
+              : "text-emerald-300";
+
+        th.classList.remove(...accentClasses);
+        if (isActive) {
+          th.classList.add(correctColor);
+        }
         th.classList.toggle("text-slate-400", !isActive);
       });
     }
 
-    function renderLeaderboardInspector(filteredItems, stateRef = typeof state !== "undefined" ? state : {}) {
+  function renderLeaderboardInspector(filteredItems = null, stateRef = state) {
+      const items = Array.isArray(filteredItems)
+        ? filteredItems
+        : computeTier3FilteredAndSorted(stateRef);
+
       const badge = document.getElementById("detailKindBadge");
       const covBadge = document.getElementById("detailCoverageBadge");
       const nameEl = document.getElementById("detailItemName");
       const summaryEl = document.getElementById("detailSummaryLine");
       const container = document.getElementById("detailSetsContainer");
-      if (!container) return;
 
-      const modeKey = stateRef.activeMode || "functions";
-      const isKeywords = modeKey === "keywords";
-      const rawBucket = stateRef.dataset?.[modeKey] || {};
+      const isKeywords = stateRef.activeMode === "keywords";
+      const rawBucket = getDatasetMode(stateRef.activeMode) || {};
 
       if (!stateRef.selectedItemName || !rawBucket[stateRef.selectedItemName]) {
-        stateRef.selectedItemName = filteredItems[0]?.name || null;
+        stateRef.selectedItemName = items[0]?.name || null;
       }
 
       const selectedName = stateRef.selectedItemName;
       if (!selectedName || !rawBucket[selectedName]) {
-        if (badge) {
-          badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
-        }
+        if (badge) badge.textContent = stateRef.activeMode === "all" ? "SŁOWA KLUCZOWE I FUNKCJE" : (isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA");
         if (covBadge) covBadge.textContent = "";
         if (nameEl) nameEl.textContent = "Nie wybrano elementu";
-        if (summaryEl) {
-          summaryEl.textContent = "Dostosuj filtry lub wybierz element z tabeli.";
-        }
+        if (summaryEl) summaryEl.textContent = "Zmień filtry lub wybierz pozycję z tabeli.";
         container.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">Brak danych do wyświetlenia.</div>`;
         return;
       }
 
-      const activeItemObj = filteredItems.find((i) => i.name === selectedName);
-      const { totalFiles = 0, totalZips = 0 } =
-        typeof getScopeDenominators === "function" ? getScopeDenominators() : {};
+      const activeItemObj = items.find((i) => i.name === selectedName);
+      const { totalFiles, totalZips } = getScopeDenominators(stateRef);
       const entry = rawBucket[selectedName];
 
       const calls = activeItemObj ? activeItemObj.calls : Number(entry.total_calls || 0);
@@ -3091,11 +3027,11 @@
         ? activeItemObj.pctOfSets
         : totalZips > 0 ? (sets / totalZips) * 100 : 0;
 
+      let accentColor = getModeAccent(); 
+
       if (badge) {
-        badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
-        badge.className = isKeywords
-          ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-          : "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
+        badge.textContent = stateRef.activeMode === "all" ? "SŁOWA KLUCZOWE I FUNKCJE" : (isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA");
+        badge.className = `px-2 py-0.5 rounded-md text-xs font-semibold bg-${accentColor}-500/15 text-${accentColor}-300 border border-${accentColor}-500/30`;
       }
       if (covBadge) {
         covBadge.textContent = `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`;
@@ -3105,8 +3041,9 @@
         summaryEl.textContent = `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`;
       }
 
+      const { zipMetaMap } = buildTier1DatasetBase(stateRef.dataset);
       const zipEntries = Object.entries(entry.zip_sets || {}).filter(([zipName, zData]) =>
-        typeof matchesActiveScope === "function" ? matchesActiveScope(zData, zipName) : true
+        matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef)
       );
 
       if (zipEntries.length === 0) {
@@ -3143,7 +3080,7 @@
                 <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 space-y-1.5">
                   <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="font-mono text-slate-200 break-all">${escapeHtml(filePath)}</span>
-                    <span class="font-semibold text-indigo-300 shrink-0">${Number(fData.calls || 0)} wyw.</span>
+                    <span class="font-semibold text-${accentColor}-300 shrink-0">${Number(fData.calls || 0)} wyw.</span>
                   </div>
                   ${sourceBadges ? `<div class="flex flex-wrap gap-1.5">${sourceBadges}</div>` : ""}
                 </div>
@@ -3158,7 +3095,7 @@
                   <div class="font-mono text-xs sm:text-sm font-semibold text-white break-all">
                     ${escapeHtml(zipName)}
                   </div>
-                  <a href="${escapeHtml(archiveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 underline break-all">
+                  <a href="${escapeAttr(archiveUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-${getModeAccent()}-400 hover:text-${getModeAccent()}-300 underline break-all">
                     <span>Otwórz na ee-informatyk.pl</span>
                     <span aria-hidden="true">↗</span>
                   </a>
@@ -3191,10 +3128,10 @@
       }
 
       if (heading) {
-        heading.textContent = isKeywords ? "Ranking słów kluczowych PHP" : "Ranking funkcji PHP";
+        heading.textContent = stateRef.activeMode === "all" ? "Ranking Funkcji i Słów kluczowych" : (isKeywords ? "Ranking słów kluczowych PHP" : "Ranking funkcji PHP");
       }
       if (nameCol) {
-        nameCol.textContent = isKeywords ? "Słowo kluczowe" : "Funkcja";
+        nameCol.textContent = stateRef.activeMode === "all" ? "Funkcja / Słowo Kluczowe" : (isKeywords ? "Słowo kluczowe" : "Funkcja");
       }
       if (hint) {
         hint.textContent = "Kliknij wiersz, aby przejrzeć zestawy i pliki";
@@ -3203,7 +3140,7 @@
       updateLeaderboardSortHeaders();
 
       const sorted = sortLeaderboardItems(items, leaderboardState.sortBy);
-      const accentBar = isKeywords ? "bg-emerald-400" : "bg-indigo-400";
+      const accentBar = `bg-${getModeAccent()}-400`;
 
       if (sorted.length === 0) {
         tbody.innerHTML = `
@@ -3789,6 +3726,19 @@
       phpRefState.currentName = selectedName;
       phpRefState.mode = mode;
 
+      let accentColor = getModeAccent();
+
+      const inlineCard = document.getElementById("phpDocInlineCard");
+      setTripleAccentColor(inlineCard, [`bg-${accentColor}-950/30`, `border-${accentColor}-500/25`], 
+        ["bg-amber-950/30", "bg-indigo-950/30", "bg-emerald-950/30", "border-amber-500/25", "border-indigo-500/25", "border-emerald-500/25"])
+
+      const inlineTag = document.getElementById("phpDocInlineTag");
+      setTripleAccentColor(inlineTag, [`text-${accentColor}-300`], ["text-amber-300", "text-indigo-300", "text-emerald-300"])
+
+      const openPhpDocEl = document.getElementById("openPhpDocModalBtn");
+      setTripleAccentColor(openPhpDocEl, [`bg-${accentColor}-600/80`, `hover:bg-${accentColor}-500`],
+        ["bg-amber-600/80", "bg-indigo-600/80", "bg-emerald-600/80", "hover:bg-amber-500", "hover:bg-indigo-500", "hover:bg-emerald-500"])
+
       const inlineSummary = document.getElementById("phpDocInlineSummary");
       const inlineCode = document.getElementById("phpDocInlineCode");
       const manualLink = document.getElementById("phpDocManualLink");
@@ -3825,8 +3775,16 @@
       const idx = phpRefState.items.findIndex((i) => i.name === name);
       const total = phpRefState.items.length;
 
+      let accentColor = getModeAccent();
+      setTripleAccentColor(document.getElementById("phpDocModalKind"), 
+        [`bg-${accentColor}-500/15`, `text-${accentColor}-300`, `border-${accentColor}-500/30`],
+        ["bg-amber-500/15", "text-amber-300", "border-amber-500/30", 
+        "bg-indigo-500/15", "text-indigo-300", "border-indigo-500/30", 
+        "bg-emerald-500/15", "text-emerald-300", "border-emerald-500/30"]
+      );
+
       document.getElementById("phpDocModalKind").textContent =
-        phpRefState.mode === "keywords" ? "SŁOWO KLUCZOWE" : "FUNKCJA";
+        phpRefState.mode === "all" ? "SŁOWA KLUCZOWE I FUNKCJE" : (phpRefState.mode === "keywords" ? "SŁOWO KLUCZOWE" : "FUNKCJA");
       document.getElementById("phpDocModalPosition").textContent =
         idx >= 0 ? `${idx + 1} / ${total}` : "";
       document.getElementById("phpDocModalTitle").textContent = name;
@@ -3840,6 +3798,8 @@
       document.getElementById("closePhpDocModalBtn").textContent = "Zamknij";
 
       const extLink = document.getElementById("phpDocModalExternalLink");
+      setTripleAccentColor(extLink, [`text-${accentColor}-400`, `hover:text-${accentColor}-300`], 
+      [`text-indigo-400`, `hover:text-indigo-300`,`text-amber-400`, `hover:text-amber-300`,`text-emerald-400`, `hover:text-emerald-300`])
       extLink.href = doc.manualUrl;
       extLink.textContent = "Dokumentacja PHP.net ↗";
 
@@ -4090,6 +4050,9 @@
           renderAll();
         } else if(e.key === "2"){
           state.activeMode = "keywords";
+          renderAll();
+        } else if(e.key === "3"){
+          state.activeMode = "all";
           renderAll();
         }
       });
