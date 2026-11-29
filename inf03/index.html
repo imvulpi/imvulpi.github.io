@@ -217,7 +217,7 @@
       </div>
 
       <!-- Status Banner -->
-      <div id="statusBanner" class="hidden mt-3 px-4 py-2.5 rounded-xl text-xs sm:text-sm border flex items-center justify-between gap-3">
+      <div id="statusBanner" class="hidden mt-3 px-4 py-2.5 rounded-xl text-xs sm:text-sm border flex items-center justify-between gap-3 transition-all duration-300 ease-out opacity-100 translate-y-0">
         <span id="statusBannerText"></span>
         <button id="dismissBannerBtn" type="button" class="text-current opacity-75 hover:opacity-100 font-semibold px-2 py-0.5 rounded-lg">
           Ukryj
@@ -612,7 +612,7 @@
         </div>
       </div>
 
-      <aside id="detailInspector" class="xl:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
+      <aside id="detailInspector" class="xl:col-span-5 xl:sticky xl:bottom-24 xl:self-end bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
         <div class="border-b border-slate-800 pb-4">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span id="detailKindBadge" class="px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
@@ -629,9 +629,9 @@
         </div>
 
         <!-- 1. Inline Reference Card (drop inside #detailInspector above #detailSetsContainer) -->
-        <div id="phpDocInlineCard" class="rounded-xl border p-3.5 space-y-2.5">
+        <div id="phpDocInlineCard" class="rounded-xl bg-indigo-950/30 border border-indigo-500/25 p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span id="phpDocInlineTag" class="text-[11px] font-semibold uppercase tracking-wider">
+            <span id="phpDocInlineTag" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
               Szybki opis i przykład
             </span>
             <div class="flex items-center gap-2">
@@ -661,11 +661,11 @@
           <pre class="rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="phpDocInlineCode" class="language-php"></code></pre>
         </div>
 
-        <div id="detailSetsContainer" class="space-y-3 max-h-140 overflow-y-auto pr-1">
-          <div id="detailEmptyPlaceholder" class="text-sm text-slate-400 py-8 text-center">
-            Nie wybrano elementu.
+        <div id="detailSetsContainer" class="h-112 overflow-y-auto overscroll-contain space-y-3 pr-1 min-h-0">
+            <div id="detailEmptyPlaceholder" class="text-sm text-slate-400 py-8 text-center">
+              Nie wybrano elementu.
+            </div>
           </div>
-        </div>
       </aside>
     </section>
   </main>
@@ -1311,6 +1311,7 @@
       renderLikelinessPanel(filteredItems, state);
       renderLeaderboard(filteredItems, state);
       renderPhpReference(state.selectedItemName, state, filteredItems);
+      syncInspectorBottomToTableBody();
     }
 
     // Fast path 1: Only re-renders trend chart and trend matrix from Tier 3 cache
@@ -1398,7 +1399,7 @@
       renderAll();
       showStatusBanner(
         `Wczytano „${state.sourceLabel}” (${Object.keys(state.dataset.functions).length} funkcji, ${Object.keys(state.dataset.keywords).length} słów kluczowych).`,
-        "success"
+        "success", 2000
       );
     }
 
@@ -1443,14 +1444,14 @@
         document.getElementById("dismissBannerBtn").addEventListener("click", hideStatusBanner);
     }
 
-    function showStatusBanner(message, type = "info") {
+    function showStatusBanner(message, type = "info", deleteInMs = 0) {
       const banner = document.getElementById("statusBanner");
       const text = document.getElementById("statusBannerText");
       banner.classList.remove(
         "hidden",
         "bg-emerald-950/70", "border-emerald-700", "text-emerald-200",
         "bg-rose-950/70", "border-rose-700", "text-rose-200",
-        "bg-indigo-950/70", "border-indigo-700", "text-indigo-200"
+        "bg-indigo-950/70", "border-indigo-700", "text-indigo-200", "opacity-0"
       );
       if (type === "success") {
         banner.classList.add("bg-emerald-950/70", "border-emerald-700", "text-emerald-200");
@@ -1460,10 +1461,41 @@
         banner.classList.add("bg-indigo-950/70", "border-indigo-700", "text-indigo-200");
       }
       text.textContent = message;
+
+      if(deleteInMs > 0){
+        setTimeout(() => {
+          hideStatusBannerAnimated();
+        }, deleteInMs);
+      }
     }
 
     function hideStatusBanner() {
       document.getElementById("statusBanner").classList.add("hidden");
+      document.getElementById("statusBanner").classList.add("opacity-0");
+    }
+
+    function hideStatusBannerAnimated() {
+      const banner = document.getElementById("statusBanner");
+      if (!banner || banner.classList.contains("hidden")) return;
+
+      banner.classList.remove("opacity-100", "translate-y-0");
+      banner.classList.add("opacity-0", "-translate-y-1", "pointer-events-none");
+
+      const onTransitionEnd = (event) => {
+        if (event.target !== banner) return;
+        banner.removeEventListener("transitionend", onTransitionEnd);
+        banner.classList.add("hidden");
+      };
+
+      banner.addEventListener("transitionend", onTransitionEnd);
+
+      // Fallback in case transitionend does not fire (e.g., reduced motion or hidden tab)
+      setTimeout(() => {
+        banner.removeEventListener("transitionend", onTransitionEnd);
+        if (banner.classList.contains("opacity-0")) {
+          banner.classList.add("hidden");
+        }
+      }, 350);
     }
   </script>
 
@@ -2907,6 +2939,13 @@
       onSelect: null,
       onSortChange: null,
     };
+
+    function syncInspectorBottomToTableBody() {
+      const inspector = document.getElementById("detailInspector");
+      if (inspector) {
+        inspector.style.maxHeight = "";
+      }
+    }
 
     function bindLeaderboardControls(onSelectItem = null) {
       leaderboardState.onSelect = onSelectItem;
