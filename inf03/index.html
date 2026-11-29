@@ -2633,7 +2633,7 @@
       const updateHover = (name) => {
         if (pieState.hoveredName === name) return;
         pieState.hoveredName = name;
-        renderPieChart(items, stateRef);
+        renderPieChart(computeTier3FilteredAndSorted(state));
       };
 
       [...svg.querySelectorAll("[data-pie-name]"), ...legend.querySelectorAll("[data-pie-legend]")].forEach(
@@ -2642,11 +2642,11 @@
           const isOther = el.getAttribute("data-pie-other") === "1";
           el.addEventListener("mouseenter", () => updateHover(name));
           legend.addEventListener("mouseleave", () => {
-            updateHover(null)
+            updateHover(null);
           });
           if (!isOther) {
             el.addEventListener("click", () => {
-              selectItem(name)
+              selectItem(name);
             });
           }
         }
