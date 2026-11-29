@@ -405,7 +405,7 @@
 
         <!-- Interactive Legend + Staple Breadth Summary -->
         <div class="lg:col-span-7 space-y-3">
-          <div id="pieLegendList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          <div id="pieLegendList" class="grid grid-cols-1 sm:grid-cols-2"></div>
           <div id="pieStapleStrip" class="rounded-xl bg-slate-950/60 border border-slate-800/80 px-3.5 py-2.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2"></div>
         </div>
       </div>
@@ -857,6 +857,415 @@
     initFirstVisitModal();
   </script>
 
+  <!-- 3-Tier Cache Architecture -->
+  <script>
+    // Three-Tier Cache Store:
+    //   Tier 1: Dataset / Mode Base (zipMetaMap, allPeriods, periodLookup)
+    //   Tier 2: Scope Denominators & Bucket Aggregation (denominators, bucketItems)
+    //   Tier 3: Filtered & Sorted View (search + sortBy items)
+    const cacheStore = {
+      tier1: {
+        datasetRef: null,
+        zipMetaMap: new Map(),
+        allPeriods: [],
+        modeRef: null,
+        modeDatasetRef: null,
+        periodLookup: new Map(),
+      },
+      tier2: {
+        key: "",
+        denominators: {
+          totalFiles: 0,
+          totalZips: 0,
+          activePeriods: [],
+          hasScope: false,
+        },
+        bucketItems: [],
+      },
+      tier3: {
+        key: "",
+        items: [],
+      },
+    };
+
+    /**
+     * Prepares an array for `.sort()` so consumers do not mutate cached or
+     * shared arrays unless `SORT_CONFIG.allowInPlaceMutation` is explicitly true.
+     */
+    function prepareSortableItems(items, { deepCopyItems = false } = {}) {
+      try {
+        if (!Array.isArray(items)) return [];
+        if (SORT_CONFIG.allowInPlaceMutation) {
+          return items;
+        }
+        if (deepCopyItems) {
+          return items.map((item) =>
+            item && typeof item === "object" ? { ...item } : item
+          );
+        }
+        return [...items];
+      } catch (_) {
+        return Array.isArray(items) ? items.slice() : [];
+      }
+    }
+
+    function invalidateAllCacheTiers() {
+      cacheStore.tier1.datasetRef = null;
+      cacheStore.tier1.zipMetaMap = new Map();
+      cacheStore.tier1.allPeriods = [];
+      cacheStore.tier1.modeRef = null;
+      cacheStore.tier1.modeDatasetRef = null;
+      cacheStore.tier1.periodLookup = new Map();
+
+      cacheStore.tier2.key = "";
+      cacheStore.tier2.denominators = {
+        totalFiles: 0,
+        totalZips: 0,
+        activePeriods: [],
+        hasScope: false,
+      };
+      cacheStore.tier2.bucketItems = [];
+
+      cacheStore.tier3.key = "";
+      cacheStore.tier3.items = [];
+    }
+
+    function buildTier1DatasetBase(dataset = state.dataset) {
+      if (!dataset || typeof dataset !== "object") {
+        cacheStore.tier1.datasetRef = null;
+        cacheStore.tier1.zipMetaMap = new Map();
+        cacheStore.tier1.allPeriods = [];
+        return {
+          zipMetaMap: cacheStore.tier1.zipMetaMap,
+          allPeriods: cacheStore.tier1.allPeriods,
+        };
+      }
+
+      if (cacheStore.tier1.datasetRef === dataset) {
+        return {
+          zipMetaMap: cacheStore.tier1.zipMetaMap,
+          allPeriods: cacheStore.tier1.allPeriods,
+        };
+      }
+
+      const zipMetaMap = new Map();
+      const periodSet = new Set();
+
+      try {
+        const metaZipSets = dataset.metadata?.zip_sets || {};
+        for (const [zipName, zMeta] of Object.entries(metaZipSets)) {
+          const normalized = {
+            ...(zMeta && typeof zMeta === "object" ? zMeta : {}),
+            period: zMeta?.period || "",
+            exam_code: String(zMeta?.exam_code || "").toUpperCase(),
+            php_file_count: Number(zMeta?.php_file_count || 0),
+          };
+          zipMetaMap.set(zipName, normalized);
+          if (normalized.period) periodSet.add(normalized.period);
+        }
+
+        for (const bucketKey of ["functions", "keywords"]) {
+          const bucket = dataset[bucketKey] || {};
+          for (const entry of Object.values(bucket)) {
+            for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
+              if (!zipMetaMap.has(zipName)) {
+                zipMetaMap.set(zipName, {
+                  period: zOcc?.period || "",
+                  exam_code: String(zOcc?.exam_code || "").toUpperCase(),
+                  php_file_count: 0,
+                });
+              } else {
+                const existing = zipMetaMap.get(zipName);
+                if (!existing.period && zOcc?.period) existing.period = zOcc.period;
+                if (!existing.exam_code && zOcc?.exam_code) {
+                  existing.exam_code = String(zOcc.exam_code).toUpperCase();
+                }
+              }
+              const effectivePeriod = zOcc?.period || zipMetaMap.get(zipName)?.period;
+              if (effectivePeriod) periodSet.add(effectivePeriod);
+            }
+          }
+        }
+
+        for (const bucketKey of ["functions", "keywords"]) {
+          const trendsByPeriod = dataset.trends_by_period?.[bucketKey] || {};
+          for (const periodKey of Object.keys(trendsByPeriod)) {
+            if (periodKey) periodSet.add(periodKey);
+          }
+        }
+      } catch (err) {
+        console.error("Tier 1 build error:", err);
+      }
+
+      const allPeriods = Array.from(periodSet).sort();
+      cacheStore.tier1.datasetRef = dataset;
+      cacheStore.tier1.zipMetaMap = zipMetaMap;
+      cacheStore.tier1.allPeriods = allPeriods;
+      cacheStore.tier1.modeDatasetRef = null;
+      cacheStore.tier2.key = "";
+      cacheStore.tier3.key = "";
+
+      return { zipMetaMap, allPeriods };
+    }
+
+    function getTier1PeriodLookup(dataset = state.dataset, activeMode = state.activeMode, zipMetaMap = null) {
+      const resolvedMap = zipMetaMap || buildTier1DatasetBase(dataset).zipMetaMap;
+      if (!dataset || typeof dataset !== "object") return new Map();
+
+      if (
+        cacheStore.tier1.modeDatasetRef === dataset &&
+        cacheStore.tier1.modeRef === activeMode
+      ) {
+        return cacheStore.tier1.periodLookup;
+      }
+
+      const lookup = new Map();
+      const bucket = dataset[activeMode] || {};
+
+      try {
+        for (const [itemName, entry] of Object.entries(bucket)) {
+          const periods = new Set();
+          const byPeriod = new Map();
+
+          for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
+            const zMeta = resolvedMap.get(zipName) || {};
+            const period = zOcc?.period || zMeta.period || "";
+            const calls = Number(zOcc?.calls || 0);
+            const files =
+              typeof zOcc?.file_count === "number"
+                ? Number(zOcc.file_count)
+                : Object.keys(zOcc?.files || {}).length;
+
+            if (!period) continue;
+            if (calls > 0) periods.add(period);
+
+            const prev = byPeriod.get(period) || { calls: 0, files: 0 };
+            prev.calls += calls;
+            prev.files += files;
+            byPeriod.set(period, prev);
+          }
+
+          lookup.set(itemName, { periods, byPeriod });
+        }
+      } catch (err) {
+        console.error("Tier 1 period lookup error:", err);
+      }
+
+      cacheStore.tier1.modeDatasetRef = dataset;
+      cacheStore.tier1.modeRef = activeMode;
+      cacheStore.tier1.periodLookup = lookup;
+      return lookup;
+    }
+
+    function getTier2CacheKey(stateRef = state) {
+      return [
+        stateRef.dataset ? "ds" : "none",
+        stateRef.activeMode || "functions",
+        stateRef.summaryScope || "filtered",
+        stateRef.fromPeriod || "MIN",
+        stateRef.toPeriod || "MAX",
+        stateRef.exam || "ALL",
+      ].join("|");
+    }
+
+    function isPeriodInActiveRange(period, stateRef = state) {
+      if (!period) return false;
+      if (stateRef.fromPeriod && stateRef.fromPeriod !== "MIN" && period < stateRef.fromPeriod) {
+        return false;
+      }
+      if (stateRef.toPeriod && stateRef.toPeriod !== "MAX" && period > stateRef.toPeriod) {
+        return false;
+      }
+      return true;
+    }
+
+    function matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef = state) {
+      if (stateRef.summaryScope === "overall") return true;
+
+      const meta = zipMetaMap.get(zipName) || {};
+      const period = zData?.period || meta.period || "";
+      const examCode = String(zData?.exam_code || meta.exam_code || "").toUpperCase();
+
+      const hasDateFilter =
+        (stateRef.fromPeriod && stateRef.fromPeriod !== "MIN") ||
+        (stateRef.toPeriod && stateRef.toPeriod !== "MAX");
+
+      if (hasDateFilter && !isPeriodInActiveRange(period, stateRef)) {
+        return false;
+      }
+      if (stateRef.exam && stateRef.exam !== "ALL" && examCode !== String(stateRef.exam).toUpperCase()) {
+        return false;
+      }
+      return true;
+    }
+
+    function computeTier2ScopeAndBucket(stateRef = state) {
+      const key = getTier2CacheKey(stateRef);
+      if (cacheStore.tier2.key === key) {
+        return {
+          denominators: cacheStore.tier2.denominators,
+          bucketItems: cacheStore.tier2.bucketItems,
+        };
+      }
+
+      const dataset = stateRef.dataset;
+      if (!dataset || typeof dataset !== "object") {
+        const emptyDenom = {
+          totalFiles: 0,
+          totalZips: 0,
+          activePeriods: [],
+          hasScope: false,
+        };
+        cacheStore.tier2.key = key;
+        cacheStore.tier2.denominators = emptyDenom;
+        cacheStore.tier2.bucketItems = [];
+        cacheStore.tier3.key = "";
+        return { denominators: emptyDenom, bucketItems: [] };
+      }
+
+      const { zipMetaMap, allPeriods } = buildTier1DatasetBase(dataset);
+      const meta = dataset.metadata || {};
+
+      const hasScope =
+        stateRef.summaryScope === "filtered" && hasActiveScopeFilters(stateRef);
+
+      let totalFiles = 0;
+      let totalZips = 0;
+      const activePeriodSet = new Set();
+
+      if (!hasScope) {
+        totalFiles = Number(meta.total_php_files ?? 0);
+        totalZips = Number(meta.total_zip_sets ?? zipMetaMap.size);
+        for (const p of allPeriods) activePeriodSet.add(p);
+
+        if (!totalFiles) {
+          for (const z of zipMetaMap.values()) {
+            totalFiles += Number(z.php_file_count || 0);
+          }
+        }
+      } else {
+        for (const [zipName, z] of zipMetaMap.entries()) {
+          if (matchesActiveScopeFast(z, zipName, zipMetaMap, stateRef)) {
+            totalZips += 1;
+            totalFiles += Number(z.php_file_count || 0);
+            if (z.period) activePeriodSet.add(z.period);
+          }
+        }
+      }
+
+      const denominators = {
+        totalFiles,
+        totalZips,
+        activePeriods: Array.from(activePeriodSet).sort(),
+        hasScope,
+      };
+
+      const rawBucket = dataset[stateRef.activeMode] || {};
+      const bucketItems = [];
+
+      try {
+        for (const [name, entry] of Object.entries(rawBucket)) {
+          const zipSets = entry?.zip_sets || {};
+          let calls = 0;
+          let fileCount = 0;
+          let setsCount = 0;
+          let matchingZipEntries = [];
+
+          if (!hasScope) {
+            calls = Number(entry?.total_calls || 0);
+            fileCount = Number(entry?.file_count || 0);
+            const entriesList = Object.entries(zipSets);
+            setsCount = entriesList.length;
+            matchingZipEntries = entriesList;
+          } else {
+            for (const [zipName, zData] of Object.entries(zipSets)) {
+              if (!matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef)) continue;
+              setsCount += 1;
+              calls += Number(zData?.calls || 0);
+              fileCount +=
+                typeof zData?.file_count === "number"
+                  ? Number(zData.file_count)
+                  : Object.keys(zData?.files || {}).length;
+              matchingZipEntries.push([zipName, zData]);
+            }
+          }
+
+          const pctOfFiles = totalFiles > 0 ? (fileCount / totalFiles) * 100 : 0;
+          const pctOfSets = totalZips > 0 ? (setsCount / totalZips) * 100 : 0;
+
+          bucketItems.push({
+            name,
+            calls,
+            fileCount,
+            setsCount,
+            pctOfFiles,
+            pctOfSets,
+            matchingZipEntries,
+          });
+        }
+      } catch (err) {
+        console.error("Tier 2 bucket aggregation error:", err);
+      }
+
+      cacheStore.tier2.key = key;
+      cacheStore.tier2.denominators = denominators;
+      cacheStore.tier2.bucketItems = bucketItems;
+      cacheStore.tier3.key = "";
+
+      return { denominators, bucketItems };
+    }
+
+    function computeTier3FilteredAndSorted(stateRef = state) {
+      const tier2Key = getTier2CacheKey(stateRef);
+      const searchQuery = String(stateRef.search || "").trim().toLowerCase();
+      const sortBy = stateRef.sortBy || "calls";
+      const tier3Key = `${tier2Key}|q:${searchQuery}|sort:${sortBy}`;
+
+      if (cacheStore.tier3.key === tier3Key) {
+        return cacheStore.tier3.items;
+      }
+
+      const { bucketItems } = computeTier2ScopeAndBucket(stateRef);
+      const filtered = bucketItems.filter((item) => {
+        if (item.calls <= 0 && item.fileCount <= 0 && item.setsCount <= 0) {
+          return false;
+        }
+        if (searchQuery && !String(item.name || "").toLowerCase().includes(searchQuery)) {
+          return false;
+        }
+        return true;
+      });
+
+      const sortable = prepareSortableItems(filtered);
+      const metricValue = (item) => {
+        switch (sortBy) {
+          case "pctFiles":
+            return item.pctOfFiles;
+          case "pctSets":
+            return item.pctOfSets;
+          case "files":
+            return item.fileCount;
+          case "sets":
+            return item.setsCount;
+          case "calls":
+          default:
+            return item.calls;
+        }
+      };
+
+      sortable.sort(
+        (a, b) =>
+          metricValue(b) - metricValue(a) ||
+          b.calls - a.calls ||
+          String(a.name).localeCompare(String(b.name))
+      );
+
+      cacheStore.tier3.key = tier3Key;
+      cacheStore.tier3.items = sortable;
+      return sortable;
+    }
+  </script>
+
   <!-- General State/Control -->
   <script>
     // =========================================================================
@@ -864,6 +1273,7 @@
     // =========================================================================
     const EE_INFORMATYK_BASE_URL = "https://ee-informatyk.pl/inf03-ee09/praktyka/";
     const DEFAULT_DATASET_URL = "./php_function_stats.json";
+    const DEFAULT_TREND_LIMIT = 6;
 
     const state = {
       dataset: null, // Strictly null until valid JSON is loaded by user
@@ -871,7 +1281,7 @@
       activeMode: "functions", // "functions" | "keywords"
       summaryScope: "filtered", // "filtered" | "overall"
       trendMetric: "pct", // "pct" | "calls"
-      trendLimit: 6, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
+      trendLimit: DEFAULT_TREND_LIMIT, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
       search: "",
       fromPeriod: "MIN",
       toPeriod: "MAX",
@@ -881,37 +1291,75 @@
       activeTrendSeries: [],
     };
 
+    const SORT_CONFIG = {
+      // Keep false so modular renders never mutate cached or shared arrays in place.
+      allowInPlaceMutation: false,
+    };
+
     // =========================================================================
     // Main Rendering Function, Initially gate load from: validateAndLoadDataset
     // Initial (Main) Script at the end - after all scripts. To ensure all
-    // functions and dependencies from other scripts/modules are defined.
+    // functions and dependencies from other scripts/modules are defined
+    //
+    // Full render orchestration using Tier 1-3 caches
     // =========================================================================
     function renderAll() {
       if (!state.dataset) {
-        renderHeaderAndMode();
+        renderHeaderAndMode(state);
         return;
       }
-      renderHeaderAndMode();
-      syncPeriodRangeSelects();
-      const filteredItems = getFilteredAndSortedItems();
-      ensureTrendSeriesSelection(filteredItems);
-      renderKPIs(filteredItems);
+      renderHeaderAndMode(state);
+      syncPeriodRangeSelects(state);
+      const filteredItems = computeTier3FilteredAndSorted(state);
+      ensureTrendSeriesSelection(filteredItems, state);
+      renderKPIs(filteredItems, state);
       renderTrendSection(filteredItems);
-      renderTable(filteredItems);
-      renderDetailInspector(filteredItems);
-      renderPieChart(filteredItems, state, null);
-      renderLikelinessPanel(filteredItems, state, selectItem);
+      renderTable(filteredItems, state);
+      renderDetailInspector(filteredItems, state);
+      renderPieChart(filteredItems, state);
+      renderLikelinessPanel(filteredItems, state);
       renderLeaderboard(filteredItems, state);
       renderPhpReference(state.selectedItemName, state, filteredItems);
     }
 
+    // Fast path 1: Only re-renders trend chart and trend matrix from Tier 3 cache
+    function rerenderTrendOnly(stateRef = state) {
+      if (!stateRef.dataset) return;
+      const cachedItems = computeTier3FilteredAndSorted(stateRef);
+      ensureTrendSeriesSelection(cachedItems, stateRef);
+      renderTrendSection(cachedItems);
+    }
+
+    // Fast path 2: Only updates selection-dependent views without rebuilding Tiers 1-3 or charts
+    function rerenderSelectionOnly(stateRef = state) {
+      if (!stateRef.dataset) return;
+      const cachedItems = computeTier3FilteredAndSorted(stateRef);
+      renderPieChart(cachedItems, stateRef);
+      renderTable(cachedItems, stateRef);
+      renderDetailInspector(cachedItems, stateRef);
+      renderLikelinessPanel(cachedItems, stateRef);
+      renderPhpReference(stateRef.selectedItemName, stateRef, cachedItems);
+      renderLeaderboard(cachedItems, state);
+    }
+
     function bindAllControls(){
-      bindHeaderControls();
       bindStatusBannerControls();
-      bindControlStripControls();
       bindGateControls();
+      bindHeaderControls();
+      bindControlStripControls();
       bindTrendsControls();
+      bindPieChartControls();
       bindFilterControls();
+      bindLeaderboardControls(
+        selectItem,
+        (sortKey) => {
+          state.sortBy = sortKey;
+          const sortSelect = document.getElementById("sortBySelect");
+          if (sortSelect) sortSelect.value = sortKey;
+          renderLeaderboard(computeTier3FilteredAndSorted(state), state);
+        }
+      );
+      bindPhpDocModalControls(selectItem);
     }
 
     // =========================================================================
@@ -919,14 +1367,16 @@
     // =========================================================================
     function validateAndLoadDataset(parsed, sourceName) {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("Główny element JSON musi być obiektem.");
+        throw new Error("Główny obiekt JSON musi być słownikiem/obiektem.");
       }
-
       const hasFunctions = parsed.functions && typeof parsed.functions === "object" && !Array.isArray(parsed.functions);
       const hasKeywords = parsed.keywords && typeof parsed.keywords === "object" && !Array.isArray(parsed.keywords);
       if (!hasFunctions && !hasKeywords) {
         throw new Error("Nieprawidłowy schemat: JSON musi zawierać obiekt 'functions' i/lub obiekt 'keywords'.");
       }
+
+      // Reset all cache tiers cleanly on dataset load
+      invalidateAllCacheTiers();
 
       state.dataset = {
         metadata: parsed.metadata && typeof parsed.metadata === "object" ? parsed.metadata : {},
@@ -937,30 +1387,33 @@
         functions: hasFunctions ? parsed.functions : {},
         keywords: hasKeywords ? parsed.keywords : {},
       };
-      state.sourceLabel = sourceName;
-      state.search = "";
+      state.sourceLabel = sourceName || "JSON";
       state.fromPeriod = "MIN";
       state.toPeriod = "MAX";
       state.exam = "ALL";
-      state.sortBy = "calls";
-      state.trendLimit = 6;
+      state.search = "";
+      state.trendLimit = DEFAULT_TREND_LIMIT;
       state.selectedItemName = null;
       state.activeTrendSeries = [];
+      
+      const searchInput = document.getElementById("searchInput");
+      if (searchInput) searchInput.value = "";
+      const examSelect = document.getElementById("examFilter");
+      if (examSelect) examSelect.value = "ALL";
 
-      document.getElementById("searchInput").value = "";
-      document.getElementById("examFilter").value = "ALL";
-      document.getElementById("sortBySelect").value = "calls";
-
-      if (state.activeMode === "functions" && !hasFunctions && hasKeywords) {
+      if (Object.keys(state.dataset.functions).length === 0 && Object.keys(state.dataset.keywords).length > 0) {
         state.activeMode = "keywords";
-      } else if (state.activeMode === "keywords" && !hasKeywords && hasFunctions) {
+      } else if (Object.keys(state.dataset.functions).length > 0) {
         state.activeMode = "functions";
       }
 
       document.getElementById("jsonGateModal").classList.add("hidden");
       clearGateError();
       renderAll();
-      showStatusBanner(`Wczytano „${sourceName}” (${Object.keys(state.dataset.functions).length} funkcji, ${Object.keys(state.dataset.keywords).length} słów kluczowych).`, "success");
+      showStatusBanner(
+        `Wczytano „${state.sourceLabel}” (${Object.keys(state.dataset.functions).length} funkcji, ${Object.keys(state.dataset.keywords).length} słów kluczowych).`,
+        "success"
+      );
     }
 
     function handleJsonText(rawText, sourceName) {
@@ -980,182 +1433,22 @@
     // =========================================================================
     // Filter, Scope & Aggregation Helpers
     // =========================================================================
-    function getZipMetaMap() {
-      const map = new Map();
-      const metaZips = state.dataset?.metadata?.zip_sets || {};
-      for (const [zipName, zMeta] of Object.entries(metaZips)) {
-        map.set(zipName, { zip_name: zipName, ...zMeta });
-      }
-      for (const bucketKey of ["functions", "keywords"]) {
-        const bucket = state.dataset?.[bucketKey] || {};
-        for (const item of Object.values(bucket)) {
-          for (const [zipName, zOcc] of Object.entries(item.zip_sets || {})) {
-            if (!map.has(zipName)) {
-              const period = zOcc.period || null;
-              const year = period && /^\d{4}-\d{2}$/.test(period) ? Number(period.slice(0, 4)) : null;
-              map.set(zipName, {
-                zip_name: zipName,
-                period,
-                year,
-                set_number: zOcc.set_number || null,
-                exam_code: zOcc.exam_code || null,
-                php_file_count: null,
-              });
-            }
-          }
-        }
-      }
-      return map;
+    function hasActiveScopeFilters(stateRef = state) {
+      return (
+        (stateRef.fromPeriod && stateRef.fromPeriod !== "MIN") ||
+        (stateRef.toPeriod && stateRef.toPeriod !== "MAX") ||
+        (stateRef.exam && stateRef.exam !== "ALL")
+      );
     }
 
-    function getAllPeriods() {
-      const periods = new Set();
-      for (const z of getZipMetaMap().values()) {
-        if (z.period && /^\d{4}-\d{2}$/.test(z.period)) periods.add(z.period);
-      }
-      const trendPeriods = Object.keys(state.dataset?.trends_by_period?.[state.activeMode] || {});
-      for (const p of trendPeriods) {
-        if (/^\d{4}-\d{2}$/.test(p)) periods.add(p);
-      }
-      return Array.from(periods).sort();
+    function matchesActiveScope(zData, zipName, stateRef = state) {
+      const { zipMetaMap } = buildTier1DatasetBase(stateRef.dataset);
+      return matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef);
     }
 
-    function isPeriodInRange(period) {
-      const fromP = state.fromPeriod === "MIN" ? null : state.fromPeriod;
-      const toP = state.toPeriod === "MAX" ? null : state.toPeriod;
-      if (!fromP && !toP) return true;
-      if (!period) return false;
-      if (fromP && period < fromP) return false;
-      if (toP && period > toP) return false;
-      return true;
+    function getScopeDenominators(stateRef = state) {
+      return computeTier2ScopeAndBucket(stateRef).denominators;
     }
-
-    function hasActiveScopeFilters() {
-      return state.fromPeriod !== "MIN" || state.toPeriod !== "MAX" || state.exam !== "ALL";
-    }
-
-    function matchesActiveScope(zData, zipName) { // TODO: ANALYZE PERFORMANCE (Only do getZipMetaMap().get(zipName) when nulls?).
-      if (state.summaryScope === "overall") return true;
-      const metaFallback = getZipMetaMap().get(zipName) || {};
-      const period = zData?.period || metaFallback.period || null;
-      const exam = (zData?.exam_code || metaFallback.exam_code || "").toUpperCase();
-
-      if (!isPeriodInRange(period)) return false;
-      if (state.exam !== "ALL" && exam !== state.exam) return false;
-      return true;
-    }
-
-    function getScopeDenominators() { // TODO: ANALYZE PERFORMANCE (Maybe getZipMetaMap is unneded here.)
-      const zipMap = getZipMetaMap();
-      const meta = state.dataset?.metadata || {};
-      const useOverall = state.summaryScope === "overall" || !hasActiveScopeFilters();
-
-      if (useOverall) {
-        return {
-          totalFiles: Number(meta.total_php_files || Array.from(zipMap.values()).reduce((s, z) => s + Number(z.php_file_count || 0), 0)),
-          totalZips: Number(meta.total_zip_sets || zipMap.size),
-          activePeriods: getAllPeriods(),
-        };
-      }
-
-      let matchingFiles = 0;
-      let matchingZips = 0;
-      const activePeriodsSet = new Set();
-
-      for (const [zipName, zMeta] of zipMap.entries()) {
-        if (matchesActiveScope(zMeta, zipName)) { // TODO: Can pass zip map here.
-          matchingZips += 1;
-          matchingFiles += Number(zMeta.php_file_count || 0);
-          if (zMeta.period) activePeriodsSet.add(zMeta.period);
-        }
-      }
-
-      return {
-        totalFiles: matchingFiles,
-        totalZips: matchingZips,
-        activePeriods: Array.from(activePeriodsSet).sort(),
-      };
-    }
-
-    function getActiveBucketItems() { // TODO: ANALYZE PERFORMANCE (Above - caching?)
-      if (!state.dataset) return [];
-      const raw = state.dataset[state.activeMode] || {};
-      const useOverall = state.summaryScope === "overall";
-      const hasScope = !useOverall && hasActiveScopeFilters();
-      const { totalFiles, totalZips } = getScopeDenominators();
-
-      return Object.entries(raw).map(([name, entry]) => {
-        const zipSets = entry.zip_sets || {};
-
-        // TODO: PERFORMANCE, No need if no scopes/filters.
-        const matchingZipEntries = Object.entries(zipSets).filter(([zipName, zData]) =>
-          matchesActiveScope(zData, zipName)
-        );
-
-        let calls = Number(entry.total_calls || 0);
-        let fileCount = Number(entry.file_count || 0);
-        let setsCount = Object.keys(zipSets).length;
-
-        if (hasScope) {
-          calls = matchingZipEntries.reduce((sum, [, z]) => sum + Number(z.calls || 0), 0);
-          fileCount = matchingZipEntries.reduce((sum, [, z]) => {
-            if (typeof z.file_count === "number") return sum + z.file_count;
-            return sum + Object.keys(z.files || {}).length;
-          }, 0);
-          setsCount = matchingZipEntries.length;
-        }
-
-        const pctOfFiles =
-          !hasScope && typeof entry.pct_of_php_files === "number"
-            ? entry.pct_of_php_files
-            : totalFiles > 0
-              ? Number(((fileCount / totalFiles) * 100).toFixed(2))
-              : 0;
-
-        const pctOfSets = totalZips > 0 ? Number(((setsCount / totalZips) * 100).toFixed(2)) : 0;
-
-        return {
-          name,
-          calls,
-          fileCount,
-          setsCount,
-          pctOfFiles,
-          pctOfSets,
-          rawEntry: entry,
-          matchingZipEntries,
-        };
-      });
-    }
-
-    function getFilteredAndSortedItems() { // TODO: ANALYZE PERFORMANCE
-      const q = state.search.trim().toLowerCase();
-      const hasScope = state.summaryScope === "filtered" && hasActiveScopeFilters();
-
-      const items = getActiveBucketItems().filter((item) => {
-        if (q && !item.name.toLowerCase().includes(q)) return false;
-        if (hasScope && item.calls === 0 && item.setsCount === 0) return false;
-        return true;
-      });
-
-      items.sort((a, b) => {
-        if (state.sortBy === "pctFiles") {
-          return b.pctOfFiles - a.pctOfFiles || b.calls - a.calls || a.name.localeCompare(b.name);
-        }
-        if (state.sortBy === "pctSets") {
-          return b.pctOfSets - a.pctOfSets || b.calls - a.calls || a.name.localeCompare(b.name);
-        }
-        if (state.sortBy === "files") {
-          return b.fileCount - a.fileCount || b.calls - a.calls || a.name.localeCompare(b.name);
-        }
-        if (state.sortBy === "sets") {
-          return b.setsCount - a.setsCount || b.calls - a.calls || a.name.localeCompare(b.name);
-        }
-        return b.calls - a.calls || b.pctOfFiles - a.pctOfFiles || a.name.localeCompare(b.name);
-      });
-
-      return items;
-    }
-
   </script>
 
   <!-- Status Banner Show/Hide -->
@@ -1227,6 +1520,7 @@
         handleJsonText(raw, "Wklejony JSON");
       });
 
+      document.getElementById("openLoaderBtn").addEventListener("click", openJsonModal);
       document.getElementById("closeGateBtn").addEventListener("click", closeJsonModal);
     }
 
@@ -1270,7 +1564,7 @@
   <script>
     function selectItem(name) {
       state.selectedItemName = name;
-      renderAll();
+      rerenderSelectionOnly(state);
     }
 
     function escapeHtml(str) {
@@ -1307,10 +1601,17 @@
         const text = await resp.text();
         handleJsonText(text, DEFAULT_DATASET_URL);
       } catch (err) {
+        document.getElementById("gateDeveloperDetails")?.setAttribute("open", "");
         setGateError(
-          `Nie udało się pobrać ${DEFAULT_DATASET_URL} (${err.message}). Jeśli otwierasz stronę przez file://, prześlij lub wklej swój JSON.`
+          `Nie udało się pobrać ${DEFAULT_DATASET_URL} (${err.message}). Możesz wybrać plik lub wkleić JSON poniżej.`
         );
       }
+    }
+
+    function buildEeInformatykZipUrl(zipName) {
+      const baseName = String(zipName || "").split("/").pop().split("\\").pop();
+      const slug = baseName.replace(/\.zip$/i, "");
+      return `${EE_INFORMATYK_BASE_URL}${encodeURIComponent(slug)}`;
     }
   </script>
 
@@ -1321,6 +1622,26 @@
     }
 
     function bindControlStripControls(){
+      // Functions vs Keywords Switch
+      document.getElementById("modeFunctionsBtn").addEventListener("click", () => {
+          if (state.activeMode !== "functions") {
+            state.activeMode = "functions";
+            state.selectedItemName = null;
+            state.activeTrendSeries = [];
+            renderAll();
+          }
+        });
+
+        document.getElementById("modeKeywordsBtn").addEventListener("click", () => {
+          if (state.activeMode !== "keywords") {
+            state.activeMode = "keywords";
+            state.selectedItemName = null;
+            state.activeTrendSeries = [];
+            renderAll();
+          }
+      });
+
+
       // Filtered vs. Overall Summary Switch
       document.getElementById("scopeFilteredBtn").addEventListener("click", () => {
         state.summaryScope = "filtered";
@@ -1333,25 +1654,29 @@
       });
     }
 
-    function renderHeaderAndMode() {
-      if (!state.dataset) {
-        document.getElementById("datasetSubtitle").textContent = "Oczekiwanie na zbiór danych JSON...";
-        document.getElementById("dataSourceBadge").textContent = "Nie wczytano danych";
+    function renderHeaderAndMode(stateRef = state) {
+      if (!stateRef.dataset) {
+        document.getElementById("datasetSubtitle").textContent = "Oczekiwanie na plik JSON z danymi...";
+        document.getElementById("dataSourceBadge").textContent = "Brak wczytanych danych";
         return;
       }
 
-      const meta = state.dataset.metadata || {};
-      const funcCount = Object.keys(state.dataset.functions || {}).length;
-      const kwCount = Object.keys(state.dataset.keywords || {}).length;
+      const meta = stateRef.dataset.metadata || {};
+      const { zipMetaMap } = buildTier1DatasetBase(stateRef.dataset);
+      const funcCount = Object.keys(stateRef.dataset.functions || {}).length;
+      const kwCount = Object.keys(stateRef.dataset.keywords || {}).length;
 
-      document.getElementById("dataSourceBadge").textContent = state.sourceLabel;
-      document.getElementById("datasetSubtitle").textContent =
-        `Zbiór danych: ${meta.dataset_dir || "JSON"} • Ogółem: ${meta.total_php_files ?? 0} plików PHP w ${meta.total_zip_sets ?? getZipMetaMap().size} zestawach ZIP`;
+      document.getElementById("dataSourceBadge").textContent = stateRef.sourceLabel;
+      document.getElementById("datasetSubtitle").textContent = `Zbiór: ${
+        meta.dataset_dir || "JSON"
+      } • Ogółem: ${meta.total_php_files ?? 0} plików PHP w ${
+        meta.total_zip_sets ?? zipMetaMap.size
+      } zestawach ZIP`;
 
       document.getElementById("funcCountPill").textContent = funcCount;
       document.getElementById("kwCountPill").textContent = kwCount;
 
-      const isFiltered = state.summaryScope === "filtered";
+      const isFiltered = stateRef.summaryScope === "filtered";
       const scopePill = document.getElementById("summaryModePill");
       const filteredBtn = document.getElementById("scopeFilteredBtn");
       const overallBtn = document.getElementById("scopeOverallBtn");
@@ -1360,38 +1685,37 @@
       if (isFiltered) {
         scopePill.textContent = "PODSUMOWANIE FILTROWANE";
         scopePill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30";
-        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-slate-950 shadow";
-        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white";
+        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-amber-500 text-slate-950 shadow cursor-pointer";
+        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white cursor-pointer";
         filterPanel.classList.remove("opacity-60");
       } else {
-        scopePill.textContent = "CAŁY ZBIÓR DANYCH";
+        scopePill.textContent = "CAŁY ZBIÓR";
         scopePill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30";
-        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-slate-950 shadow";
-        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white";
+        overallBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-slate-950 shadow cursor-pointer";
+        filteredBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white cursor-pointer";
         filterPanel.classList.add("opacity-60");
       }
 
-      const isFunc = state.activeMode === "functions";
+      const isFunc = stateRef.activeMode === "functions";
       const funcBtn = document.getElementById("modeFunctionsBtn");
       const kwBtn = document.getElementById("modeKeywordsBtn");
-
       funcBtn.setAttribute("aria-selected", String(isFunc));
       kwBtn.setAttribute("aria-selected", String(!isFunc));
 
       if (isFunc) {
-        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow";
-        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
+        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-indigo-600 text-white shadow cursor-pointer";
+        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
         document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
         document.getElementById("activeModeDescription").innerHTML =
-          "Tylko funkcje, wywołania w przestrzeniach nazw oraz metody <code>mysqli_*</code>.";
+          "Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe <code>mysqli_*</code>.";
         document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
         document.getElementById("nameColumnHeader").textContent = "Funkcja";
       } else {
-        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-600 text-white shadow";
-        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white";
-        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych PHP (osobna kategoria)";
+        kwBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-emerald-600 text-white shadow cursor-pointer";
+        funcBtn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
+        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych PHP (oddzielna kategoria)";
         document.getElementById("activeModeDescription").innerHTML =
-          "Konstrukcje językowe i słowa kluczowe z <code>PHP_KEYWORDS</code> śledzone niezależnie od wywołań funkcji.";
+          "Konstrukcje językowe i słowa kluczowe analizowane niezależnie od funkcji.";
         document.getElementById("tableHeading").textContent = "Ranking słów kluczowych PHP";
         document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe";
       }
@@ -1400,199 +1724,224 @@
 
   <!-- Table Rendering/Other -->
   <script>
-    function renderTable(filteredItems) {
+    function updateSortColumnIndicators(stateRef = state) {
+      const labels = {
+        calls: "Wywołania",
+        files: "Pliki",
+        sets: "Zestawy",
+        pctFiles: "% plików",
+        pctSets: "% zestawów",
+      };
+
+      document.querySelectorAll("[data-sort-key]").forEach((th) => {
+        const key = th.getAttribute("data-sort-key");
+        const base = labels[key] || key;
+        const isActive = key === stateRef.sortBy;
+        th.textContent = isActive ? `${base} ▼` : base;
+        th.classList.toggle("text-indigo-300", isActive);
+        th.classList.toggle("text-slate-400", !isActive);
+      });
+    }
+  
+    function renderTable(filteredItems = null, stateRef = state) {
+      const items = Array.isArray(filteredItems)
+        ? filteredItems
+        : computeTier3FilteredAndSorted(stateRef);
+
+      updateSortColumnIndicators(stateRef);
       const tbody = document.getElementById("rankingsTableBody");
-      const modeLabel = state.activeMode === "functions" ? "funkcji" : "słów kluczowych";
-      const isFiltered = state.summaryScope === "filtered";
-      const { totalFiles, totalZips } = getScopeDenominators();
+      const modeLabel = stateRef.activeMode === "functions" ? "funkcji" : "słów kluczowych";
+      const isFiltered = stateRef.summaryScope === "filtered";
+      const { totalFiles, totalZips } = getScopeDenominators(stateRef);
 
       const scopeParts = [];
       if (!isFiltered) {
-        scopeParts.push("Cały zbiór danych");
+        scopeParts.push("Cały zbiór");
       } else {
-        if (state.fromPeriod !== "MIN" || state.toPeriod !== "MAX") {
-          scopeParts.push(`${state.fromPeriod === "MIN" ? "początek" : state.fromPeriod}..${state.toPeriod === "MAX" ? "koniec" : state.toPeriod}`);
+        if (stateRef.fromPeriod !== "MIN" || stateRef.toPeriod !== "MAX") {
+          scopeParts.push(
+            `${stateRef.fromPeriod === "MIN" ? "początek" : stateRef.fromPeriod}..${
+              stateRef.toPeriod === "MAX" ? "koniec" : stateRef.toPeriod
+            }`
+          );
         }
-        if (state.exam !== "ALL") scopeParts.push(`egzamin ${state.exam}`);
+        if (stateRef.exam !== "ALL") scopeParts.push(`egzamin ${stateRef.exam}`);
       }
 
       document.getElementById("filterSummaryText").textContent =
-        `Wyświetlono ${filteredItems.length} ${modeLabel}` +
+        `Wyświetlono: ${items.length} (${modeLabel})` +
         (scopeParts.length ? ` • ${scopeParts.join(", ")}` : "");
 
       document.getElementById("scopeDenominatorNote").textContent =
-        `Mianownik: ${totalFiles} plików PHP, ${totalZips} zestawów ZIP (${isFiltered ? "filtrowany" : "ogólny"}).`;
+        `Mianownik: ${totalFiles} plików PHP, ${totalZips} zestawów ZIP (${
+          isFiltered ? "filtr" : "ogółem"
+        }).`;
 
-      if (filteredItems.length === 0) {
+      if (items.length === 0) {
         tbody.innerHTML = `
           <tr>
             <td colspan="7" class="py-10 px-4 text-center text-slate-400">
-              Brak ${modeLabel} spełniających bieżące kryteria wyszukiwania lub filtrowania.
+              Brak pozycji (${escapeHtml(modeLabel)}) spełniających bieżące kryteria.
             </td>
           </tr>
         `;
         return;
       }
 
-      const accentBar = state.activeMode === "functions" ? "bg-indigo-400" : "bg-emerald-400";
+      const accentBar = stateRef.activeMode === "functions" ? "bg-indigo-400" : "bg-emerald-400";
 
-      tbody.innerHTML = filteredItems
+      tbody.innerHTML = items
         .map((item, idx) => {
-          const isSelected = item.name === state.selectedItemName;
-          const clampedPct = Math.min(100, Math.max(0, item.pctOfFiles));
+          const isSelected = item.name === stateRef.selectedItemName;
+          const clampedPct = Math.min(100, Math.max(0, Number(item.pctOfFiles || 0)));
           return `
             <tr data-row-name="${escapeAttr(item.name)}" class="cursor-pointer transition ${
               isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/50"
             }">
-              <td class="py-3 px-3.5 text-slate-400 font-medium">${idx + 1}</td>
-              <td class="py-3 px-3.5 font-mono font-medium text-white">${escapeHtml(item.name)}</td>
-              <td class="py-3 px-3.5 text-right font-semibold text-slate-200">${item.calls}</td>
-              <td class="py-3 px-3.5 text-right text-slate-300">${item.fileCount}</td>
-              <td class="py-3 px-3.5 text-right text-slate-300">${item.setsCount}</td>
-              <td class="py-3 px-3.5 text-right">
-                <div class="flex items-center justify-end gap-1.5">
-                  <div class="w-12 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
+              <td class="py-2.5 px-2 text-slate-400 text-xs font-medium">${idx + 1}</td>
+              <td class="py-2.5 px-2 font-mono text-xs sm:text-sm font-medium text-white break-all">${escapeHtml(item.name)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">${Number(item.calls || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm text-slate-300 whitespace-nowrap">${Number(item.fileCount || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right text-xs sm:text-sm text-slate-300 whitespace-nowrap">${Number(item.setsCount || 0)}</td>
+              <td class="py-2.5 px-1.5 text-right whitespace-nowrap">
+                <div class="flex items-center justify-end gap-1">
+                  <div class="w-8 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block">
                     <div class="h-full rounded-full ${accentBar}" style="width:${clampedPct}%"></div>
                   </div>
-                  <span class="text-xs font-semibold text-slate-200">${item.pctOfFiles.toFixed(1)}%</span>
+                  <span class="text-xs font-semibold text-slate-200">${Number(item.pctOfFiles || 0).toFixed(1)}%</span>
                 </div>
               </td>
-              <td class="py-3 px-3.5 text-right text-xs font-semibold text-slate-300">${item.pctOfSets.toFixed(1)}%</td>
+              <td class="py-2.5 px-1.5 text-right text-xs font-semibold text-slate-300 whitespace-nowrap">${Number(item.pctOfSets || 0).toFixed(1)}%</td>
             </tr>
           `;
         })
         .join("");
 
       tbody.querySelectorAll("[data-row-name]").forEach((tr) => {
-        tr.addEventListener("click", () => {
-          selectItem(tr.getAttribute("data-row-name"));
-        });
+        tr.addEventListener("click", () => selectItem(tr.getAttribute("data-row-name")));
       });
     }
   </script>
 
   <!-- Trends Rendering/Other -->
   <script>
+      const SERIES_COLORS = [
+        "#818cf8", // indigo-400
+        "#34d399", // emerald-400
+        "#fbbf24", // amber-400
+        "#f472b6", // pink-400
+        "#38bdf8", // sky-400
+        "#c084fc", // purple-400
+      ];
+
     function bindTrendsControls(){
-      // Category & Trend Controls
-      document.getElementById("modeFunctionsBtn").addEventListener("click", () => {
-        if (state.activeMode !== "functions") {
-          state.activeMode = "functions";
-          state.selectedItemName = null;
-          state.activeTrendSeries = [];
-          state.trendLimit = 6;
-          renderAll();
-        }
-      });
-
-      document.getElementById("modeKeywordsBtn").addEventListener("click", () => {
-        if (state.activeMode !== "keywords") {
-          state.activeMode = "keywords";
-          state.selectedItemName = null;
-          state.activeTrendSeries = [];
-          state.trendLimit = 6;
-          renderAll();
-        }
-      });
-
+      // Trend controls use fast path (no Tier 1-3 recomputation)
       document.getElementById("trendMetricPctBtn").addEventListener("click", () => {
         state.trendMetric = "pct";
-        renderTrendSection(getFilteredAndSortedItems());
+        rerenderTrendOnly(state);
       });
-
       document.getElementById("trendMetricCallsBtn").addEventListener("click", () => {
         state.trendMetric = "calls";
-        renderTrendSection(getFilteredAndSortedItems());
+        rerenderTrendOnly(state);
       });
 
       document.getElementById("obscureTrendPicker").addEventListener("change", (e) => {
         const chosen = e.target.value;
-        if (chosen) {
-          if (!state.activeTrendSeries.includes(chosen)) {
-            if (state.activeTrendSeries.length >= 6) {
-              state.activeTrendSeries.shift();
-            }
-            state.activeTrendSeries.push(chosen);
+        if (!chosen) return;
+        if (!state.activeTrendSeries.includes(chosen)) {
+          if (state.activeTrendSeries.length >= 6) {
+            state.activeTrendSeries.shift();
           }
-          state.selectedItemName = chosen;
-          e.target.value = "";
-          renderAll();
+          state.activeTrendSeries.push(chosen);
         }
+        e.target.value = "";
+        rerenderTrendOnly(state);
       });
 
       document.getElementById("showMoreTrendsBtn").addEventListener("click", () => {
-        const total = Object.keys(state.dataset?.[state.activeMode] || {}).length;
-        if (state.trendLimit === 6) {
-          state.trendLimit = 15;
-        } else if (state.trendLimit === 15) {
-          state.trendLimit = 30;
+        const total = computeTier3FilteredAndSorted(state).length;
+        if (state.trendLimit < 15) {
+          state.trendLimit = Math.min(15, Math.max(DEFAULT_TREND_LIMIT, total));
+        } else if (state.trendLimit < 30 && total > 15) {
+          state.trendLimit = Math.min(30, total);
         } else if (state.trendLimit < total) {
           state.trendLimit = total;
         } else {
-          state.trendLimit = 6;
+          state.trendLimit = DEFAULT_TREND_LIMIT;
         }
-        renderTrendSection(getFilteredAndSortedItems());
+        rerenderTrendOnly(state);
       });
     }
 
-
-    const SERIES_COLORS = [
-      "#818cf8", // indigo-400
-      "#34d399", // emerald-400
-      "#fbbf24", // amber-400
-      "#f472b6", // pink-400
-      "#38bdf8", // sky-400
-      "#c084fc", // purple-400
-    ];
-
-    function getVisibleTrendPeriods() {
-      const periods = getAllPeriods();
-      if (state.summaryScope === "overall" || !hasActiveScopeFilters()) {
+    function getVisibleTrendPeriods(stateRef = state) {
+      const periods = buildTier1DatasetBase(stateRef.dataset).allPeriods;
+      if (stateRef.summaryScope === "overall" || !hasActiveScopeFilters(stateRef)) {
         return periods;
       }
-      return periods.filter((p) => isPeriodInRange(p));
+      return periods.filter((p) => isPeriodInActiveRange(p, stateRef));
     }
 
-    function getTrendValueForPeriod(name, period) {
-      const entry = state.dataset?.[state.activeMode]?.[name];
-      const zipMap = getZipMetaMap();
+    function getTrendValueForPeriod(name, period, stateRef = state) {
+      const dataset = stateRef.dataset;
+      if (!dataset) return 0;
+
+      const { zipMetaMap } = buildTier1DatasetBase(dataset);
+      const periodLookup = getTier1PeriodLookup(dataset, stateRef.activeMode, zipMetaMap);
+      const examFilter =
+        stateRef.summaryScope !== "overall" && stateRef.exam && stateRef.exam !== "ALL"
+          ? String(stateRef.exam).toUpperCase()
+          : "ALL";
 
       let periodTotalFiles = 0;
-      for (const [zipName, z] of zipMap.entries()) {
-        if (z.period === period && (state.exam === "ALL" || state.summaryScope === "overall" || (z.exam_code || "").toUpperCase() === state.exam)) {
+      for (const z of zipMetaMap.values()) {
+        if (z.period === period && (examFilter === "ALL" || z.exam_code === examFilter)) {
           periodTotalFiles += Number(z.php_file_count || 0);
         }
       }
 
+      const itemIndex = periodLookup.get(name);
       let calls = 0;
       let filesWithItem = 0;
-      for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
-        const zMeta = zipMap.get(zipName) || {};
-        const zPeriod = zOcc.period || zMeta.period;
-        const zExam = (zOcc.exam_code || zMeta.exam_code || "").toUpperCase();
-        if (zPeriod === period && (state.exam === "ALL" || state.summaryScope === "overall" || zExam === state.exam)) {
-          calls += Number(zOcc.calls || 0);
-          filesWithItem += typeof zOcc.file_count === "number"
-            ? zOcc.file_count
-            : Object.keys(zOcc.files || {}).length;
+
+      if (itemIndex) {
+        if (examFilter === "ALL") {
+          const pStats = itemIndex.byPeriod.get(period);
+          if (pStats) {
+            calls = pStats.calls;
+            filesWithItem = pStats.files;
+          }
+        } else {
+          const entry = dataset[stateRef.activeMode]?.[name];
+          for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
+            const zMeta = zipMetaMap.get(zipName) || {};
+            const zPeriod = zOcc?.period || zMeta.period;
+            const zExam = String(zOcc?.exam_code || zMeta.exam_code || "").toUpperCase();
+            if (zPeriod === period && zExam === examFilter) {
+              calls += Number(zOcc?.calls || 0);
+              filesWithItem +=
+                typeof zOcc?.file_count === "number"
+                  ? Number(zOcc.file_count)
+                  : Object.keys(zOcc?.files || {}).length;
+            }
+          }
         }
       }
 
-      if (state.trendMetric === "calls") return calls;
+      if (stateRef.trendMetric === "calls") return calls;
       if (periodTotalFiles > 0) {
         return Number(((filesWithItem / periodTotalFiles) * 100).toFixed(2));
       }
 
-      const trendItem = state.dataset?.trends_by_period?.[state.activeMode]?.[period]?.items?.[name];
+      const trendItem = dataset.trends_by_period?.[stateRef.activeMode]?.[period]?.items?.[name];
       return trendItem ? Number(trendItem.pct_of_period_files || 0) : 0;
     }
 
-    function ensureTrendSeriesSelection(filteredItems) {
-      const available = new Set(Object.keys(state.dataset?.[state.activeMode] || {}));
-      state.activeTrendSeries = state.activeTrendSeries.filter((n) => available.has(n));
+    function ensureTrendSeriesSelection(filteredItems, stateRef = state) {
+      const available = new Set(Object.keys(stateRef.dataset?.[stateRef.activeMode] || {}));
+      stateRef.activeTrendSeries = stateRef.activeTrendSeries.filter((n) => available.has(n));
 
-      if (state.activeTrendSeries.length === 0) {
-        state.activeTrendSeries = filteredItems.slice(0, 4).map((i) => i.name);
+      if (stateRef.activeTrendSeries.length === 0) {
+        stateRef.activeTrendSeries = (filteredItems || []).slice(0, 4).map((i) => i.name);
       }
     }
 
@@ -1608,16 +1957,18 @@
         }
         state.activeTrendSeries.push(name);
       }
-      renderTrendSection();
+      rerenderTrendOnly(state);
     }
 
-    function renderTrendSection(filteredItems) {
+    function renderTrendSection(filteredItems = null) {
+      const items = Array.isArray(filteredItems)
+        ? filteredItems
+        : computeTier3FilteredAndSorted(state);
+
       const chipsContainer = document.getElementById("trendSeriesChips");
       const svg = document.getElementById("trendSvgChart");
       const picker = document.getElementById("obscureTrendPicker");
-      const isFunc = state.activeMode === "functions";
-      const modeLabel = isFunc ? "Funkcje PHP" : "Słowa kluczowe PHP";
-      const modeLowerLabel = isFunc ? "funkcji" : "słów kluczowych";
+      const modeLabel = state.activeMode === "functions" ? "Funkcje" : "Słowa kluczowe";
       const metricLabel = state.trendMetric === "pct" ? "% plików PHP w okresie" : "Wywołania";
 
       document.getElementById("trendChartTitle").textContent = `Trend: ${modeLabel} (${metricLabel})`;
@@ -1625,16 +1976,17 @@
       const pctBtn = document.getElementById("trendMetricPctBtn");
       const callsBtn = document.getElementById("trendMetricCallsBtn");
       if (state.trendMetric === "pct") {
-        pctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
-        callsBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
+        pctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
+        callsBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
       } else {
-        callsBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
-        pctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
+        callsBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
+        pctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
       }
 
-      // Populate obscure item selector (sorted alphabetically so obscure/rare ones are easy to find)
-      const allBucketNames = Object.keys(state.dataset?.[state.activeMode] || {}).sort((a, b) => a.localeCompare(b));
-      picker.innerHTML = `<option value="">+ Wybierz rzadszą ${isFunc ? "funkcję" : "słowo kluczowe"}...</option>`;
+      const allBucketNames = Object.keys(state.dataset?.[state.activeMode] || {}).sort((a, b) =>
+        a.localeCompare(b)
+      );
+      picker.innerHTML = `<option value="">+ Dodaj pozycję do wykresu...</option>`;
       for (const n of allBucketNames) {
         const opt = document.createElement("option");
         opt.value = n;
@@ -1643,10 +1995,7 @@
       }
 
       const chipCandidates = Array.from(
-        new Set([
-          ...state.activeTrendSeries,
-          ...(filteredItems || []).slice(0, 6).map((i) => i.name),
-        ])
+        new Set([...state.activeTrendSeries, ...items.slice(0, 6).map((i) => i.name)])
       ).slice(0, 8);
 
       chipsContainer.innerHTML = "";
@@ -1657,21 +2006,21 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = isActive
-          ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white border border-slate-600 transition"
-          : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200 transition";
+          ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white border border-slate-600 transition cursor-pointer"
+          : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200 transition cursor-pointer";
         btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span><span>${escapeHtml(name)}</span>`;
         btn.addEventListener("click", () => toggleTrendSeries(name));
         chipsContainer.appendChild(btn);
       });
 
-      const periods = getVisibleTrendPeriods();
+      const periods = getVisibleTrendPeriods(state);
       if (periods.length === 0 || state.activeTrendSeries.length === 0) {
-        svg.innerHTML = `<text x="440" y="130" text-anchor="middle" fill="#94a3b8" font-size="14">Brak danych trendu dla okresów w aktywnym zakresie.</text>`;
+        svg.innerHTML = `<text x="440" y="130" text-anchor="middle" fill="#94a3b8" font-size="14">Brak danych trendu dla wybranego zakresu.</text>`;
       } else {
         const width = 880;
         const height = 250;
         const padLeft = 52;
-        const padRight = 32; // 22
+        const padRight = 32;
         const padTop = 18;
         const padBottom = 38;
         const plotW = width - padLeft - padRight;
@@ -1680,7 +2029,7 @@
         const allValues = [];
         for (const name of state.activeTrendSeries) {
           for (const p of periods) {
-            allValues.push(getTrendValueForPeriod(name, p));
+            allValues.push(getTrendValueForPeriod(name, p, state));
           }
         }
         const maxVal = state.trendMetric === "pct" ? 100 : Math.max(5, ...allValues);
@@ -1695,15 +2044,19 @@
         };
 
         const parts = [];
-        const ticks = state.trendMetric === "pct" ? [0, 25, 50, 75, 100] : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
+        const ticks =
+          state.trendMetric === "pct"
+            ? [0, 25, 50, 75, 100]
+            : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
 
-        ticks.forEach((t) => {
-          const y = yAt(t);
-          const label = state.trendMetric === "pct" ? `${t}%` : `${t}`;
+        ticks.forEach((tickVal) => {
+          const y = yAt(tickVal);
+          const label = state.trendMetric === "pct" ? `${tickVal}%` : `${tickVal}`;
           parts.push(`<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#1e293b" stroke-dasharray="4 4" />`);
           parts.push(`<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${label}</text>`);
         });
 
+        // Prevent X-axis label collisions near the right edge
         const maxXLabels = 9;
         const step = periods.length > maxXLabels ? Math.ceil((periods.length - 1) / (maxXLabels - 1)) : 1;
         const lastIdx = periods.length - 1;
@@ -1714,7 +2067,6 @@
           const x = xAt(idx);
           const isLast = idx === lastIdx;
           const isSteppedTick = idx % step === 0;
-
           if (!isLast && !isSteppedTick) return;
           if (!isLast && Math.abs(lastX - x) < minGapPx) return;
 
@@ -1736,7 +2088,7 @@
         state.activeTrendSeries.forEach((name, sIdx) => {
           const color = SERIES_COLORS[sIdx % SERIES_COLORS.length];
           const pts = periods.map((p, idx) => {
-            const val = getTrendValueForPeriod(name, p);
+            const val = getTrendValueForPeriod(name, p, state);
             return { x: xAt(idx), y: yAt(val), val, period: p };
           });
 
@@ -1746,7 +2098,7 @@
 
           parts.push(`<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`);
           pts.forEach((pt) => {
-            const unit = state.trendMetric === "pct" ? "% plików w okresie" : " wywołań";
+            const unit = state.trendMetric === "pct" ? "%" : "";
             parts.push(
               `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" fill="${color}" stroke="#0f172a" stroke-width="1.5"><title>${escapeHtml(name)} (${pt.period}): ${pt.val}${unit}</title></circle>`
             );
@@ -1756,32 +2108,28 @@
         svg.innerHTML = parts.join("");
       }
 
-      // Render Expandable Trend Matrix (includes obscure items beyond top 6 when "Show more..." is clicked)
+      // Render Trend Matrix
       const matrixHead = document.getElementById("trendMatrixHead");
       const matrixBody = document.getElementById("trendMatrixBody");
       const showMoreBtn = document.getElementById("showMoreTrendsBtn");
       const matrixLabel = document.getElementById("trendMatrixLabel");
 
       const orderedForMatrix = Array.from(
-        new Set([
-          ...state.activeTrendSeries,
-          ...(filteredItems || []).map((i) => i.name),
-        ])
+        new Set([...state.activeTrendSeries, ...items.map((i) => i.name)])
       );
       const totalAvailable = orderedForMatrix.length;
       const visibleMatrixItems = orderedForMatrix.slice(0, state.trendLimit);
 
-      matrixLabel.textContent = `Macierz trendów w okresach (${visibleMatrixItems.length} z ${totalAvailable} ${modeLowerLabel})`;
+      matrixLabel.textContent = `Macierz trendu w czasie (${visibleMatrixItems.length} z ${totalAvailable})`;
 
       if (totalAvailable > visibleMatrixItems.length) {
-        const nextLimit = state.trendLimit === 6 ? 15 : state.trendLimit === 15 ? 30 : totalAvailable;
+        const nextLimit = state.trendLimit < 15 ? 15 : state.trendLimit === 15 ? 30 : totalAvailable;
         showMoreBtn.classList.remove("hidden");
-        showMoreBtn.textContent = nextLimit >= totalAvailable
-          ? `Pokaż więcej... (wszystkie: ${totalAvailable})`
-          : `Pokaż więcej... (Top ${nextLimit})`;
-      } else if (state.trendLimit > 6 && totalAvailable > 6) {
+        showMoreBtn.textContent =
+          nextLimit >= totalAvailable ? `Pokaż więcej... (Wszystkie ${totalAvailable})` : `Pokaż więcej... (Top ${nextLimit})`;
+      } else if (state.trendLimit > DEFAULT_TREND_LIMIT && totalAvailable > DEFAULT_TREND_LIMIT) {
         showMoreBtn.classList.remove("hidden");
-        showMoreBtn.textContent = "Pokaż mniej (Top 6)";
+        showMoreBtn.textContent = `Pokaż mniej (Top ${DEFAULT_TREND_LIMIT})`;
       } else {
         showMoreBtn.classList.add("hidden");
       }
@@ -1794,63 +2142,73 @@
 
       matrixHead.innerHTML = `
         <tr>
-          <th class="py-2.5 px-3 sticky left-0 bg-slate-950 z-10">${isFunc ? "Funkcja" : "Słowo kluczowe"}</th>
-          ${periods.map((p) => `<th class="py-2.5 px-3 text-right whitespace-nowrap">${escapeHtml(p)}</th>`).join("")}
+          <th class="py-2.5 px-3 sticky left-0 bg-slate-950 z-10">${state.activeMode === "functions" ? "Funkcja" : "Słowo kluczowe"}</th>
+          ${periods.map((p) => `<th class="py-2.5 px-2.5 text-right whitespace-nowrap">${escapeHtml(p)}</th>`).join("")}
         </tr>
       `;
 
       matrixBody.innerHTML = visibleMatrixItems
-        .map((name) => {
-          const cells = periods.map((p) => {
-            const val = getTrendValueForPeriod(name, p);
-            const display = state.trendMetric === "pct" ? `${val.toFixed(1)}%` : `${val}`;
-            return `<td class="py-2 px-3 text-right font-mono text-slate-300 whitespace-nowrap">${display}</td>`;
-          });
+        .map((itemName) => {
+          const cells = periods
+            .map((p) => {
+              const val = getTrendValueForPeriod(itemName, p, state);
+              const formatted = state.trendMetric === "pct" ? `${val.toFixed(1)}%` : `${val}`;
+              const hasActivity = Number(val) > 0;
+              return `<td class="py-2 px-2.5 text-right font-mono whitespace-nowrap ${
+                hasActivity ? "text-slate-200 font-medium" : "text-slate-600"
+              }">${formatted}</td>`;
+            })
+            .join("");
+
           return `
-            <tr class="hover:bg-slate-800/40">
-              <td class="py-2 px-3 font-mono font-medium text-white sticky left-0 bg-slate-900/95 whitespace-nowrap">${escapeHtml(name)}</td>
-              ${cells.join("")}
+            <tr data-matrix-item="${escapeAttr(itemName)}" class="hover:bg-slate-800/40 cursor-pointer transition">
+              <td class="py-2 px-3 font-mono font-medium text-white sticky left-0 bg-slate-950/95 z-10 whitespace-nowrap">${escapeHtml(itemName)}</td>
+              ${cells}
             </tr>
           `;
         })
         .join("");
+
+      matrixBody.querySelectorAll("[data-matrix-item]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          selectItem(tr.getAttribute("data-matrix-item"));
+        });
+      });
     }
   </script>
 
   <!-- Detail Inspector Rendering/Other -->
   <script>
-    function buildEeInformatykZipUrl(zipName) {
-      const baseName = String(zipName || "").split("/").pop().split("\\").pop();
-      const slug = baseName.replace(/\.zip$/i, "");
-      return `${EE_INFORMATYK_BASE_URL}${encodeURIComponent(slug)}`;
-    }
+    function renderDetailInspector(filteredItems = null, stateRef = state) {
+      const items = Array.isArray(filteredItems)
+        ? filteredItems
+        : computeTier3FilteredAndSorted(stateRef);
 
-    function renderDetailInspector(filteredItems) {
       const badge = document.getElementById("detailKindBadge");
       const covBadge = document.getElementById("detailCoverageBadge");
       const nameEl = document.getElementById("detailItemName");
       const summaryEl = document.getElementById("detailSummaryLine");
       const container = document.getElementById("detailSetsContainer");
 
-      const isFunc = state.activeMode === "functions";
-      const kindLabel = isFunc ? "FUNKCJA" : "SŁOWO KLUCZOWE";
-      const rawBucket = state.dataset?.[state.activeMode] || {};
-      if (!state.selectedItemName || !rawBucket[state.selectedItemName]) {
-        state.selectedItemName = filteredItems[0]?.name || null;
+      const isKeywords = stateRef.activeMode === "keywords";
+      const rawBucket = stateRef.dataset?.[stateRef.activeMode] || {};
+
+      if (!stateRef.selectedItemName || !rawBucket[stateRef.selectedItemName]) {
+        stateRef.selectedItemName = items[0]?.name || null;
       }
 
-      const selectedName = state.selectedItemName;
+      const selectedName = stateRef.selectedItemName;
       if (!selectedName || !rawBucket[selectedName]) {
-        badge.textContent = kindLabel;
-        covBadge.textContent = "";
-        nameEl.textContent = "Nie wybrano elementu";
-        summaryEl.textContent = "Zmień filtry lub wybierz element z tabeli.";
+        if (badge) badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
+        if (covBadge) covBadge.textContent = "";
+        if (nameEl) nameEl.textContent = "Nie wybrano elementu";
+        if (summaryEl) summaryEl.textContent = "Zmień filtry lub wybierz pozycję z tabeli.";
         container.innerHTML = `<div class="text-sm text-slate-400 py-8 text-center">Brak danych do wyświetlenia.</div>`;
         return;
       }
 
-      const activeItemObj = filteredItems.find((i) => i.name === selectedName);
-      const { totalFiles, totalZips } = getScopeDenominators();
+      const activeItemObj = items.find((i) => i.name === selectedName);
+      const { totalFiles, totalZips } = getScopeDenominators(stateRef);
       const entry = rawBucket[selectedName];
 
       const calls = activeItemObj ? activeItemObj.calls : Number(entry.total_calls || 0);
@@ -1863,23 +2221,29 @@
         ? activeItemObj.pctOfSets
         : totalZips > 0 ? (sets / totalZips) * 100 : 0;
 
-      badge.textContent = kindLabel;
-      badge.className = isFunc
-        ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
-        : "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      if (badge) {
+        badge.textContent = isKeywords ? "SŁOWO KLUCZOWE" : "FUNKCJA";
+        badge.className = isKeywords
+          ? "px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+          : "px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
+      }
+      if (covBadge) {
+        covBadge.textContent = `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`;
+      }
+      if (nameEl) nameEl.textContent = selectedName;
+      if (summaryEl) {
+        summaryEl.textContent = `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`;
+      }
 
-      covBadge.textContent = `${pctFiles.toFixed(1)}% plików • ${pctSets.toFixed(1)}% zestawów`;
-      nameEl.textContent = selectedName;
-      summaryEl.textContent = `Wywołania: ${calls} • Pliki: ${files}/${totalFiles} • Zestawy ZIP: ${sets}/${totalZips}`;
-
+      const { zipMetaMap } = buildTier1DatasetBase(stateRef.dataset);
       const zipEntries = Object.entries(entry.zip_sets || {}).filter(([zipName, zData]) =>
-        matchesActiveScope(zData, zipName)
+        matchesActiveScopeFast(zData, zipName, zipMetaMap, stateRef)
       );
 
       if (zipEntries.length === 0) {
         container.innerHTML = `
           <div class="text-sm text-slate-400 py-8 text-center bg-slate-950/50 rounded-xl border border-slate-800/80">
-            Brak zarejestrowanych wystąpień w aktywnym zakresie.
+            Brak wystąpień pasujących do aktywnego zakresu.
           </div>
         `;
         return;
@@ -1893,8 +2257,7 @@
           if (zData.set_number) metaParts.push(`Zestaw #${zData.set_number}`);
           if (zData.exam_code) metaParts.push(`Egzamin: ${zData.exam_code}`);
 
-          const filesEntries = Object.entries(zData.files || {});
-          const filesHtml = filesEntries
+          const fileRows = Object.entries(zData.files || {})
             .map(([filePath, fData]) => {
               const sources = Array.isArray(fData.sources) ? fData.sources : [];
               const sourceBadges = sources
@@ -1911,7 +2274,7 @@
                 <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800/90 space-y-1.5">
                   <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="font-mono text-slate-200 break-all">${escapeHtml(filePath)}</span>
-                    <span class="font-semibold text-indigo-300 shrink-0">${fData.calls ?? 0} wyw.</span>
+                    <span class="font-semibold text-indigo-300 shrink-0">${Number(fData.calls || 0)} wyw.</span>
                   </div>
                   ${sourceBadges ? `<div class="flex flex-wrap gap-1.5">${sourceBadges}</div>` : ""}
                 </div>
@@ -1932,12 +2295,12 @@
                   </a>
                 </div>
                 <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 shrink-0">
-                  ${zData.calls ?? 0} wyw.
+                  ${Number(zData.calls || 0)} wyw.
                 </span>
               </div>
               ${metaParts.length > 0 ? `<div class="text-xs text-slate-400">${escapeHtml(metaParts.join(" • "))}</div>` : ""}
               <div class="space-y-2 pt-1">
-                ${filesHtml || `<div class="text-xs text-slate-500">Brak zapisanych wpisów na poziomie plików.</div>`}
+                ${fileRows || `<div class="text-xs text-slate-500">Brak wpisów plików.</div>`}
               </div>
             </div>
           `;
@@ -1948,12 +2311,11 @@
 
   <!-- KPIs Rendering/Other -->
   <script>
-    function renderKPIs(filteredItems) {
-      const meta = state.dataset?.metadata || {};
-      const zipMap = getZipMetaMap();
-      const isFiltered = state.summaryScope === "filtered" && hasActiveScopeFilters();
-      const { totalFiles, totalZips, activePeriods } = getScopeDenominators();
-      const allPeriods = getAllPeriods();
+    function renderKPIs(filteredItems, stateRef = state) {
+      const meta = stateRef.dataset?.metadata || {};
+      const { zipMetaMap, allPeriods } = buildTier1DatasetBase(stateRef.dataset);
+      const isFiltered = stateRef.summaryScope === "filtered" && hasActiveScopeFilters(stateRef);
+      const { totalFiles, totalZips, activePeriods } = getScopeDenominators(stateRef);
 
       document.getElementById("kpiFilesLabel").textContent = isFiltered ? "Pasujące pliki PHP" : "Łącznie plików PHP";
       document.getElementById("kpiZipsLabel").textContent = isFiltered ? "Pasujące zestawy ZIP" : "Łącznie zestawów ZIP";
@@ -1963,14 +2325,14 @@
       document.getElementById("kpiTotalFiles").textContent = totalFiles;
       document.getElementById("kpiMysqliNote").textContent =
         typeof meta.assume_mysqli_in_file === "boolean"
-          ? `Fallback plików mysqli: ${meta.assume_mysqli_in_file ? "Włączony" : "Wyłączony"}`
-          : "Fallback plików mysqli: -";
+          ? `Fallback mysqli: ${meta.assume_mysqli_in_file ? "Włączony" : "Wyłączony"}`
+          : "Fallback mysqli: —";
 
       document.getElementById("kpiTotalZips").textContent = totalZips;
 
       const examCounts = {};
-      for (const [zipName, z] of zipMap.entries()) {
-        if (matchesActiveScope(z, zipName) && z.exam_code) {
+      for (const [zipName, z] of zipMetaMap.entries()) {
+        if (matchesActiveScopeFast(z, zipName, zipMetaMap, stateRef) && z.exam_code) {
           examCounts[z.exam_code] = (examCounts[z.exam_code] || 0) + 1;
         }
       }
@@ -2012,7 +2374,7 @@
 
   <!-- Pie chart Rendering/Other -->
   <script>
-        // Pie Chart State & Palette
+    // Pie Chart State & Palette
     const PIE_PALETTE = [
       "#818cf8", // indigo-400
       "#34d399", // emerald-400
@@ -2032,6 +2394,23 @@
       topN: 8,
       hoveredName: null,
     };
+
+    function bindPieChartControls() {
+      document.getElementById("pieMetricCallsBtn").addEventListener("click", () => {
+        pieState.metric = "calls";
+        renderPieChart(computeTier3FilteredAndSorted(state), state);
+      });
+
+      document.getElementById("pieMetricFilesBtn").addEventListener("click", () => {
+        pieState.metric = "files";
+        renderPieChart(computeTier3FilteredAndSorted(state), state);
+      });
+
+      document.getElementById("pieMetricSetsBtn").addEventListener("click", () => {
+        pieState.metric = "sets";
+        renderPieChart(computeTier3FilteredAndSorted(state), state);
+      });
+    }
 
     function polarToCartesian(cx, cy, r, angleDeg) {
       const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -2062,138 +2441,87 @@
       ].join(" ");
     }
 
-    function bindPieChartControls(stateRef, onSelectItem, onRerender) {
-      const callsBtn = document.getElementById("pieMetricCallsBtn");
-      const filesBtn = document.getElementById("pieMetricFilesBtn");
-      const setsBtn = document.getElementById("pieMetricSetsBtn");
-      const countSelect = document.getElementById("pieSliceCountSelect");
+    function computeRecentStreakCached(itemName, stateRef = state) {
+      const dataset = stateRef?.dataset;
+      if (!dataset || !itemName) return { streak: 0, totalPeriods: 0 };
 
-      if (callsBtn) {
-        callsBtn.addEventListener("click", () => {
-          pieState.metric = "calls";
-          onRerender();
-        });
+      const { zipMetaMap, allPeriods } = buildTier1DatasetBase(dataset);
+      const periodLookup = getTier1PeriodLookup(dataset, stateRef.activeMode, zipMetaMap);
+      const itemPeriods = periodLookup.get(itemName)?.periods;
+
+      if (!itemPeriods || itemPeriods.size === 0) {
+        return { streak: 0, totalPeriods: allPeriods.length };
       }
-      if (filesBtn) {
-        filesBtn.addEventListener("click", () => {
-          pieState.metric = "files";
-          onRerender();
-        });
+      if (allPeriods.length === 0) {
+        return { streak: itemPeriods.size, totalPeriods: 0 };
       }
-      if (setsBtn) {
-        setsBtn.addEventListener("click", () => {
-          pieState.metric = "sets";
-          onRerender();
-        });
-      }
-      if (countSelect) {
-        countSelect.addEventListener("change", (e) => {
-          pieState.topN = Number(e.target.value) || 8;
-          onRerender();
-        });
-      }
-
-      // Store selection handler reference for slice/legend clicks
-      pieState._onSelectItem = onSelectItem;
-      pieState._stateRef = stateRef;
-    }
-
-    function computeRecentStreak(itemName, stateRef) {
-      const rawEntry = stateRef?.dataset?.[stateRef?.activeMode]?.[itemName];
-      if (!rawEntry || !rawEntry.zip_sets) return 0;
-
-      const periodsWithItem = new Set();
-      for (const zData of Object.values(rawEntry.zip_sets)) {
-        if (zData && zData.period && Number(zData.calls || 0) > 0) {
-          periodsWithItem.add(zData.period);
-        }
-      }
-
-      const allPeriods = Array.from(
-        new Set(
-          Object.values(stateRef?.dataset?.metadata?.zip_sets || {})
-            .map((z) => z?.period)
-            .filter(Boolean)
-        )
-      ).sort();
-
-      if (allPeriods.length === 0) return periodsWithItem.size;
 
       let streak = 0;
       for (let i = allPeriods.length - 1; i >= 0; i--) {
-        if (periodsWithItem.has(allPeriods[i])) {
+        if (itemPeriods.has(allPeriods[i])) {
           streak += 1;
         } else {
           break;
         }
       }
-      return streak;
+      return { streak, totalPeriods: allPeriods.length };
     }
 
-    /**
-     * Renders the pie chart from `items` (filtered & sorted items array).
-     * Each item is expected to have `{ name, calls, fileCount, setsCount, pctOfSets }`.
-     */
-    function renderPieChart(items, stateRef) {
+    function buildSortedPieCandidates(items, metric = "calls") {
+      const getVal = (item) => {
+        if (metric === "files") return Number(item?.fileCount || 0);
+        if (metric === "sets") return Number(item?.setsCount || 0);
+        return Number(item?.calls || 0);
+      };
+
+      const positive = (Array.isArray(items) ? items : [])
+        .map((item) => ({
+          name: item.name,
+          value: getVal(item),
+          pctOfSets: Number(item.pctOfSets || 0),
+          pctOfFiles: Number(item.pctOfFiles || 0),
+        }))
+        .filter((d) => d.value > 0);
+
+      // Copy-before-sort so caller arrays are never mutated
+      return prepareSortableItems(positive).sort(
+        (a, b) => b.value - a.value || String(a.name).localeCompare(String(b.name))
+      );
+    }
+
+    function renderPieChart(items, stateRef = state) {
       const svg = document.getElementById("pieSvgChart");
       const legend = document.getElementById("pieLegendList");
       const readout = document.getElementById("pieCenterReadout");
       const stapleStrip = document.getElementById("pieStapleStrip");
       const titleEl = document.getElementById("pieChartTitle");
-      const subEl = document.getElementById("pieChartSubtitle");
-      const callsBtn = document.getElementById("pieMetricCallsBtn");
-      const filesBtn = document.getElementById("pieMetricFilesBtn");
-      const setsBtn = document.getElementById("pieMetricSetsBtn");
-
       if (!svg || !legend) return;
 
       const modeLabel = stateRef?.activeMode === "keywords" ? "Słowa kluczowe" : "Funkcje";
-      const metricLabel = pieState.metric === "calls"
-        ? "Wywołania"
-        : pieState.metric === "files"
-        ? "Pliki"
-        : "Zestawy";
+      const metricLabel =
+        pieState.metric === "calls" ? "Wywołania" : pieState.metric === "files" ? "Pliki" : "Zestawy";
 
       if (titleEl) {
         titleEl.textContent = `Udział w wynikach: ${modeLabel} (${metricLabel})`;
       }
-      if (subEl) {
-        subEl.textContent = "Najedź lub kliknij wycinek, aby podświetlić i podejrzeć funkcję lub słowo kluczowe.";
-      }
-      if (callsBtn && filesBtn && setsBtn) {
-        callsBtn.textContent = "Wywołania";
-        filesBtn.textContent = "Pliki";
-        setsBtn.textContent = "Zestawy";
 
-        const activeCls = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white";
-        const idleCls = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white";
-        callsBtn.className = pieState.metric === "calls" ? activeCls : idleCls;
-        filesBtn.className = pieState.metric === "files" ? activeCls : idleCls;
-        setsBtn.className = pieState.metric === "sets" ? activeCls : idleCls;
-      }
+      const callsBtn = document.getElementById("pieMetricCallsBtn");
+      const filesBtn = document.getElementById("pieMetricFilesBtn");
+      const setsBtn = document.getElementById("pieMetricSetsBtn");
+      const activeCls = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
+      const idleCls = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+      if (callsBtn) callsBtn.className = pieState.metric === "calls" ? activeCls : idleCls;
+      if (filesBtn) filesBtn.className = pieState.metric === "files" ? activeCls : idleCls;
+      if (setsBtn) setsBtn.className = pieState.metric === "sets" ? activeCls : idleCls;
 
-      const getVal = (item) => {
-        if (pieState.metric === "calls") return Number(item.calls || 0);
-        if (pieState.metric === "files") return Number(item.fileCount || 0);
-        return Number(item.setsCount || 0);
-      };
-
-      const positiveItems = (Array.isArray(items) ? items : [])
-        .map((item) => ({
-          name: item.name,
-          value: getVal(item),
-          pctOfSets: Number(item.pctOfSets || 0),
-        }))
-        .filter((d) => d.value > 0)
-        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-
+      const positiveItems = buildSortedPieCandidates(items, pieState.metric);
       const total = positiveItems.reduce((sum, d) => sum + d.value, 0);
 
       if (positiveItems.length === 0 || total <= 0) {
         svg.innerHTML = `<circle cx="140" cy="140" r="105" fill="#0f172a" stroke="#1e293b" stroke-width="2" />
           <text x="140" y="144" text-anchor="middle" fill="#94a3b8" font-size="12">Brak danych</text>`;
         legend.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-4 text-center">Brak pozycji z niezerową wartością w bieżącym zakresie.</div>`;
-        if (readout) readout.textContent = "-";
+        if (readout) readout.textContent = "—";
         if (stapleStrip) stapleStrip.textContent = "";
         return;
       }
@@ -2227,60 +2555,55 @@
       const baseRadius = 112;
       let currentAngle = 0;
 
-      const svgParts = slices.map((slice) => {
-        const startAngle = currentAngle;
-        const sweep = (slice.value / total) * 360;
-        const endAngle = startAngle + sweep;
-        currentAngle = endAngle;
+      svg.innerHTML = slices
+        .map((slice) => {
+          const startAngle = currentAngle;
+          const sweep = (slice.value / total) * 360;
+          const endAngle = startAngle + sweep;
+          currentAngle = endAngle;
 
-        const isSelected = !slice.isOther && slice.name === stateRef?.selectedItemName;
-        const isHovered = slice.name === pieState.hoveredName;
-        const r = isHovered || isSelected ? baseRadius + 5 : baseRadius;
-        const dPath = describePieSlice(cx, cy, r, startAngle, endAngle);
-        const opacity = pieState.hoveredName && !isHovered ? "0.6" : "1";
-        const strokeWidth = isSelected ? "2.5" : "1.5";
-        const strokeColor = isSelected ? "#ffffff" : "#0b1120";
+          const isSelected = !slice.isOther && slice.name === stateRef?.selectedItemName;
+          const isHovered = slice.name === pieState.hoveredName;
+          const r = isHovered || isSelected ? baseRadius + 5 : baseRadius;
+          const dPath = describePieSlice(cx, cy, r, startAngle, endAngle);
+          const opacity = pieState.hoveredName && !isHovered ? "0.6" : "1";
+          const strokeWidth = isSelected ? "2.5" : "1.5";
+          const strokeColor = isSelected ? "#ffffff" : "#0b1120";
 
-        return `
-          <path
-            d="${dPath}"
-            fill="${slice.color}"
-            stroke="${strokeColor}"
-            stroke-width="${strokeWidth}"
-            opacity="${opacity}"
-            class="${slice.isOther ? "cursor-default" : "cursor-pointer"} transition-all duration-150"
-            data-pie-name="${escapeHtml(slice.name)}"
-            data-pie-other="${slice.isOther ? "1" : "0"}"
-            data-pie-val="${slice.value}"
-            data-pie-pct="${slice.pct.toFixed(1)}"
-          >
-            <title>${escapeHtml(slice.name)}: ${slice.value} (${slice.pct.toFixed(1)}%)</title>
-          </path>
-        `;
-      });
-
-      svg.innerHTML = svgParts.join("");
+          return `
+            <path
+              d="${dPath}"
+              fill="${slice.color}"
+              stroke="${strokeColor}"
+              stroke-width="${strokeWidth}"
+              opacity="${opacity}"
+              class="${slice.isOther ? "cursor-default" : "cursor-pointer"} transition-all duration-150"
+              data-pie-name="${escapeAttr(slice.name)}"
+              data-pie-other="${slice.isOther ? "1" : "0"}"
+            >
+              <title>${escapeHtml(slice.name)}: ${slice.value} (${slice.pct.toFixed(1)}%)</title>
+            </path>
+          `;
+        })
+        .join("");
 
       const activeSlice =
         slices.find((s) => s.name === pieState.hoveredName) ||
         slices.find((s) => !s.isOther && s.name === stateRef?.selectedItemName) ||
         slices[0];
 
-      const unitText = pieState.metric === "calls"
-        ? "wyw."
-        : pieState.metric === "files"
-        ? "plików"
-        : "zestawów";
+      const unitText =
+        pieState.metric === "calls" ? "wyw." : pieState.metric === "files" ? "plików" : "zestawów";
 
       if (readout && activeSlice) {
-        readout.innerHTML = `<span class="font-mono font-semibold text-white">${escapeHtml(activeSlice.name)}</span> - <span class="text-indigo-300 font-semibold">${activeSlice.value} ${unitText}</span> (${activeSlice.pct.toFixed(1)}%)`;
+        readout.innerHTML = `<span class="font-mono font-semibold text-white">${escapeHtml(activeSlice.name)}</span> — <span class="text-indigo-300 font-semibold">${activeSlice.value} ${unitText}</span> (${activeSlice.pct.toFixed(1)}%)`;
       }
 
       if (stapleStrip && activeSlice) {
         if (activeSlice.isOther) {
           stapleStrip.textContent = "Grupa „Pozostałe” łączy rzadsze pozycje spoza wybranego limitu Top.";
         } else {
-          const streak = computeRecentStreak(activeSlice.name, stateRef);
+          const { streak } = computeRecentStreakCached(activeSlice.name, stateRef);
           stapleStrip.innerHTML = `<span>Pokrycie zestawów ZIP: <strong class="text-emerald-300">${activeSlice.pctOfSets.toFixed(1)}%</strong></span><span>Seria w ostatnich okresach: <strong class="text-indigo-300">${streak}</strong></span>`;
         }
       }
@@ -2288,70 +2611,55 @@
       legend.innerHTML = slices
         .map((slice) => {
           const isSelected = !slice.isOther && slice.name === stateRef?.selectedItemName;
-          const unitShort = pieState.metric === "calls"
-            ? "wyw."
-            : pieState.metric === "files"
-            ? "pl."
-            : "zest.";
           return `
             <button
               type="button"
-              data-pie-legend="${escapeHtml(slice.name)}"
+              data-pie-legend="${escapeAttr(slice.name)}"
               data-pie-other="${slice.isOther ? "1" : "0"}"
-              class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${
-                isSelected
-                  ? "bg-indigo-500/15 border-indigo-400/50 text-white"
-                  : "bg-slate-950/70 border-slate-800 hover:border-slate-700 text-slate-300"
-              } ${slice.isOther ? "cursor-default opacity-85" : "cursor-pointer"}"
+              class="group w-full p-1 text-left ${slice.isOther ? "cursor-default" : "cursor-pointer"}"
             >
-              <span class="flex items-center gap-2 min-w-0">
-                <span class="w-3 h-3 rounded-sm shrink-0" style="background:${slice.color}"></span>
-                <span class="font-mono text-xs font-medium truncate">${escapeHtml(slice.name)}</span>
-              </span>
-              <span class="text-xs font-mono text-slate-400 shrink-0">
-                ${slice.value} ${unitShort} <strong class="text-slate-200">${slice.pct.toFixed(1)}%</strong>
+              <span
+                class="w-full px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+                  isSelected
+                    ? "bg-indigo-500/15 border-indigo-400/50 text-white"
+                    : "bg-slate-950/70 border-slate-800 group-hover:border-slate-700 text-slate-300"
+                } ${slice.isOther ? "opacity-85" : ""}"
+              >
+                <span class="flex items-center gap-2 min-w-0">
+                  <span class="w-3 h-3 rounded-sm shrink-0" style="background:${slice.color}"></span>
+                  <span class="font-mono text-xs font-medium truncate">${escapeHtml(slice.name)}</span>
+                </span>
+                <span class="text-xs font-mono text-slate-400 shrink-0">
+                  ${slice.value} ${unitText} <strong class="text-slate-200">${slice.pct.toFixed(1)}%</strong>
+                </span>
               </span>
             </button>
           `;
         })
         .join("");
 
-      // Bind hover & click interactions
       const updateHover = (name) => {
+        if (pieState.hoveredName === name) return;
         pieState.hoveredName = name;
         renderPieChart(items, stateRef);
       };
 
-      svg.querySelectorAll("[data-pie-name]").forEach((el) => {
-        const name = el.getAttribute("data-pie-name");
-        const isOther = el.getAttribute("data-pie-other") === "1";
-        el.addEventListener("mouseenter", () => updateHover(name));
-        el.addEventListener("mouseleave", () => updateHover(null));
-        if (!isOther) {
-          el.addEventListener("click", () => {
-            if (typeof pieState._onSelectItem === "function") {
-              pieState._onSelectItem(name);
-            }
+      [...svg.querySelectorAll("[data-pie-name]"), ...legend.querySelectorAll("[data-pie-legend]")].forEach(
+        (el) => {
+          const name = el.getAttribute("data-pie-name") || el.getAttribute("data-pie-legend");
+          const isOther = el.getAttribute("data-pie-other") === "1";
+          el.addEventListener("mouseenter", () => updateHover(name));
+          legend.addEventListener("mouseleave", () => {
+            updateHover(null)
           });
+          if (!isOther) {
+            el.addEventListener("click", () => {
+              selectItem(name)
+            });
+          }
         }
-      });
-
-      legend.querySelectorAll("[data-pie-legend]").forEach((el) => {
-        const name = el.getAttribute("data-pie-legend");
-        const isOther = el.getAttribute("data-pie-other") === "1";
-        el.addEventListener("mouseenter", () => updateHover(name));
-        el.addEventListener("mouseleave", () => updateHover(null));
-        if (!isOther) {
-          el.addEventListener("click", () => {
-            if (typeof pieState._onSelectItem === "function") {
-              pieState._onSelectItem(name);
-            }
-          });
-        }
-      });
+      );
     }
-
-    bindPieChartControls(state, selectItem, () => renderAll());
   </script>
 
   <!-- Compact Filter Bar Rendering/Other -->
@@ -2387,14 +2695,14 @@
       });
 
       document.getElementById("clearFiltersBtn").addEventListener("click", () => {
-        state.search = "";
         state.fromPeriod = "MIN";
         state.toPeriod = "MAX";
         state.exam = "ALL";
+        state.search = "";
         state.sortBy = "calls";
+        state.summaryScope = "filtered";
+        state.trendLimit = DEFAULT_TREND_LIMIT;
         document.getElementById("searchInput").value = "";
-        document.getElementById("fromPeriodFilter").value = "MIN";
-        document.getElementById("toPeriodFilter").value = "MAX";
         document.getElementById("examFilter").value = "ALL";
         document.getElementById("sortBySelect").value = "calls";
         renderAll();
@@ -2402,16 +2710,16 @@
     }
 
 
-    function syncPeriodRangeSelects() {
+    function syncPeriodRangeSelects(stateRef = state) {
       const fromSelect = document.getElementById("fromPeriodFilter");
       const toSelect = document.getElementById("toPeriodFilter");
-      const periods = getAllPeriods();
+      const periods = buildTier1DatasetBase(stateRef.dataset).allPeriods;
 
-      const prevFrom = state.fromPeriod;
-      const prevTo = state.toPeriod;
+      const prevFrom = stateRef.fromPeriod;
+      const prevTo = stateRef.toPeriod;
 
-      fromSelect.innerHTML = `<option value="MIN">Najstarszy (${periods[0] || "-"})</option>`;
-      toSelect.innerHTML = `<option value="MAX">Najnowszy (${periods[periods.length - 1] || "-"})</option>`;
+      fromSelect.innerHTML = `<option value="MIN">Najwcześniejszy (${escapeHtml(periods[0] || "—")})</option>`;
+      toSelect.innerHTML = `<option value="MAX">Najnowszy (${escapeHtml(periods[periods.length - 1] || "—")})</option>`;
 
       for (const p of periods) {
         const optFrom = document.createElement("option");
@@ -2425,25 +2733,15 @@
         toSelect.appendChild(optTo);
       }
 
-      if (prevFrom !== "MIN" && periods.includes(prevFrom)) {
-        fromSelect.value = prevFrom;
-      } else {
-        state.fromPeriod = "MIN";
-        fromSelect.value = "MIN";
+      stateRef.fromPeriod = prevFrom !== "MIN" && periods.includes(prevFrom) ? prevFrom : "MIN";
+      stateRef.toPeriod = prevTo !== "MAX" && periods.includes(prevTo) ? prevTo : "MAX";
+
+      if (stateRef.fromPeriod !== "MIN" && stateRef.toPeriod !== "MAX" && stateRef.fromPeriod > stateRef.toPeriod) {
+        stateRef.toPeriod = stateRef.fromPeriod;
       }
 
-      if (prevTo !== "MAX" && periods.includes(prevTo)) {
-        toSelect.value = prevTo;
-      } else {
-        state.toPeriod = "MAX";
-        toSelect.value = "MAX";
-      }
-
-      // Ensure From <= To
-      if (state.fromPeriod !== "MIN" && state.toPeriod !== "MAX" && state.fromPeriod > state.toPeriod) {
-        state.toPeriod = state.fromPeriod;
-        toSelect.value = state.toPeriod;
-      }
+      fromSelect.value = stateRef.fromPeriod;
+      toSelect.value = stateRef.toPeriod;
     }
   </script>
 
@@ -2513,56 +2811,19 @@
       };
     }
 
-    function renderFetchPairNote(list) {
-      const noteEl = document.getElementById("tldrFetchPairNote");
-      if (!noteEl) return;
-
-      const names = new Set((list || []).map((i) => String(i.name || "").toLowerCase()));
-      const hasArray = names.has("mysqli_fetch_array");
-      const hasAssoc = names.has("mysqli_fetch_assoc");
-
-      if (!hasArray && !hasAssoc) {
-        noteEl.classList.add("hidden");
-        noteEl.innerHTML = "";
-        return;
-      }
-
-      noteEl.classList.remove("hidden");
-      noteEl.innerHTML = `<span class="text-sky-300 font-semibold shrink-0">Wskazówka (pobieranie wierszy):</span>
-        <span><code class="text-indigo-300">mysqli_fetch_array</code> i <code class="text-indigo-300">mysqli_fetch_assoc</code> są liczone osobno, ale pełnią tę samą rolę - pobierają wiersz wyniku zapytania do tablicy/słownika (warto znać oba, bo w zadaniach pojawiają się zamiennie).</span>`;
-    }
-
-    /**
-     * Renders the TL;DR Likeliness to Appear panel from `items`.
-     * @param {Array} items - Filtered items `{ name, calls, fileCount, setsCount, pctOfFiles, pctOfSets }`.
-     * @param {Object} stateRef - Dashboard state (`activeMode`, `dataset`, `selectedItemName`).
-     * @param {Function|null} onSelectItem - Optional callback `(name) => void`.
-     */
-    function renderLikelinessPanel(items, stateRef = null, onSelectItem = null) {
-      const highlightsEl = document.getElementById("tldrHighlightsGrid");
-      const listEl = document.getElementById("tldrRankingList");
-
-      if (!highlightsEl || !listEl) return;
-
+    function computeLikelihoodRankingsCached(items, stateRef = state) {
       const list = Array.isArray(items) ? items : [];
-      renderFetchPairNote(list);
-
-      if (list.length === 0) {
-        highlightsEl.innerHTML = "";
-        listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Brak pozycji do podsumowania w bieżącym zakresie.</div>`;
-        return;
-      }
-
       const scored = list.map((item) => {
         const pctSets = Math.min(100, Math.max(0, Number(item.pctOfSets || 0)));
         const pctFiles = Math.min(100, Math.max(0, Number(item.pctOfFiles || 0)));
-        const { streak, totalPeriods } = computeTldrStreak(item.name, stateRef);
-        const streakRatio = totalPeriods > 0 ? Math.min(1, streak / Math.max(1, Math.min(totalPeriods, 6))) : Math.min(1, streak / 3);
-        const streakScore = streakRatio * 100;
-
+        const { streak, totalPeriods } = computeRecentStreakCached(item.name, stateRef);
+        const streakRatio =
+          totalPeriods > 0
+            ? Math.min(1, streak / Math.max(1, Math.min(totalPeriods, 6)))
+            : Math.min(1, streak / 3);
         const likelihood = Math.min(
           99.9,
-          Number((pctSets * 0.45 + pctFiles * 0.35 + streakScore * 0.2).toFixed(1))
+          Number((pctSets * 0.45 + pctFiles * 0.35 + streakRatio * 100 * 0.2).toFixed(1))
         );
 
         return {
@@ -2575,17 +2836,64 @@
         };
       });
 
-      const byLikelihood = [...scored].sort(
-        (a, b) => b.likelihood - a.likelihood || b.pctSets - a.pctSets || a.name.localeCompare(b.name)
+      const byLikelihood = prepareSortableItems(scored).sort(
+        (a, b) =>
+          b.likelihood - a.likelihood ||
+          b.pctSets - a.pctSets ||
+          String(a.name).localeCompare(String(b.name))
       );
 
-      const topStaple = byLikelihood[0];
-      const highestStreakItem = [...scored].sort(
-        (a, b) => b.streak - a.streak || b.likelihood - a.likelihood
-      )[0];
-      const highestCallsItem = [...scored].sort(
-        (a, b) => b.calls - a.calls || b.likelihood - a.likelihood
-      )[0];
+      const highestStreakItem =
+        prepareSortableItems(scored).sort(
+          (a, b) => b.streak - a.streak || b.likelihood - a.likelihood
+        )[0] || null;
+
+      const highestCallsItem =
+        prepareSortableItems(scored).sort(
+          (a, b) => b.calls - a.calls || b.likelihood - a.likelihood
+        )[0] || null;
+
+      return {
+        scored,
+        byLikelihood,
+        topStaple: byLikelihood[0] || null,
+        highestStreakItem,
+        highestCallsItem,
+      };
+    }
+
+    /**
+     * Renders the TL;DR Likeliness to Appear panel from `items`.
+     * @param {Array} items - Filtered items `{ name, calls, fileCount, setsCount, pctOfFiles, pctOfSets }`.
+     * @param {Object} stateRef - Dashboard state (`activeMode`, `dataset`, `selectedItemName`).
+     */
+    function renderLikelinessPanel(items, stateRef = state) {
+      const highlightsEl = document.getElementById("tldrHighlightsGrid");
+      const noteEl = document.getElementById("tldrFetchPairNote");
+      const listEl = document.getElementById("tldrRankingList");
+      if (!highlightsEl || !listEl) return;
+
+      const list = Array.isArray(items) ? items : [];
+      if (noteEl) {
+        const names = new Set(list.map((i) => String(i.name || "").toLowerCase()));
+        if (names.has("mysqli_fetch_array") || names.has("mysqli_fetch_assoc")) {
+          noteEl.classList.remove("hidden");
+          noteEl.innerHTML = `<span class="text-sky-300 font-semibold shrink-0">Wskazówka (pobieranie wierszy):</span>
+            <span><code class="text-indigo-300">mysqli_fetch_array</code> i <code class="text-indigo-300">mysqli_fetch_assoc</code> są liczone osobno, ale pełnią tę samą rolę — pobierają wiersz wyniku zapytania do tablicy/słownika.</span>`;
+        } else {
+          noteEl.classList.add("hidden");
+          noteEl.innerHTML = "";
+        }
+      }
+
+      if (list.length === 0) {
+        highlightsEl.innerHTML = "";
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Brak pozycji do podsumowania w bieżącym zakresie.</div>`;
+        return;
+      }
+
+      const { byLikelihood, topStaple, highestStreakItem, highestCallsItem } =
+        computeLikelihoodRankingsCached(list, stateRef);
 
       const cards = [
         {
@@ -2616,8 +2924,8 @@
           (c) => `
           <button
             type="button"
-            data-tldr-select="${escapeHtml(c.item.name)}"
-            class="text-left rounded-xl bg-slate-950/80 hover:bg-slate-950 border border-slate-800 hover:border-slate-700 p-3.5 transition space-y-1"
+            data-tldr-select="${escapeAttr(c.item.name)}"
+            class="text-left rounded-xl bg-slate-950/80 hover:bg-slate-950 border border-slate-800 hover:border-slate-700 p-3.5 transition space-y-1 cursor-pointer"
           >
             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(c.tag)}</div>
             <div class="flex items-baseline justify-between gap-2">
@@ -2630,14 +2938,14 @@
         )
         .join("");
 
-      const topRows = byLikelihood.slice(0, 8);
-      listEl.innerHTML = topRows
+      listEl.innerHTML = byLikelihood
+        .slice(0, 8)
         .map((row, idx) => {
           const tier = getLikelihoodTier(row.likelihood);
           const isSelected = row.name === stateRef?.selectedItemName;
           return `
             <div
-              data-tldr-select="${escapeHtml(row.name)}"
+              data-tldr-select="${escapeAttr(row.name)}"
               class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer transition ${
                 isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/40"
               }"
@@ -2662,17 +2970,12 @@
         })
         .join("");
 
-        [
-          ...listEl.querySelectorAll("[data-tldr-select]"),
-          ...highlightsEl.querySelectorAll("[data-tldr-select]"),
-        ].forEach((el) => {
-          el.addEventListener("click", () => {
-            const name = el.getAttribute("data-tldr-select");
-            if (typeof onSelectItem === "function" && name) {
-              onSelectItem(name);
-            }
-          });
-        });
+      [
+        ...listEl.querySelectorAll("[data-tldr-select]"),
+        ...highlightsEl.querySelectorAll("[data-tldr-select]"),
+      ].forEach((el) => {
+        el.addEventListener("click", () => selectItem(el.getAttribute("data-tldr-select")));
+      });
     }
   </script>
 
@@ -2685,14 +2988,29 @@
       onSortChange: null,
     };
 
-    function buildEeInformatykArchiveUrl(zipName) {
-      const baseName = String(zipName || "").split("/").pop().split("\\").pop();
-      const slug = baseName.replace(/\.zip$/i, "");
-      return `https://ee-informatyk.pl/inf03-ee09/praktyka/${encodeURIComponent(slug)}`;
+    function bindLeaderboardControls(onSelectItem = null) {
+      leaderboardState.onSelect = onSelectItem;
+
+      document.querySelectorAll("[data-sort-key]").forEach((th) => {
+        const applySort = () => {
+          const key = th.getAttribute("data-sort-key");
+          if (!key) return;
+          state.sortBy = key;
+          document.getElementById("sortBySelect").value = key;
+          renderLeaderboard(computeTier3FilteredAndSorted(state), state);
+        };
+        th.addEventListener("click", applySort);
+        th.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            applySort();
+          }
+        });
+      });
     }
 
     function sortLeaderboardItems(items, sortBy) {
-      const list = Array.isArray(items) ? [...items] : [];
+      const list = prepareSortableItems(items);
       const getter = (item) => {
         switch (sortBy) {
           case "files":
@@ -2733,30 +3051,6 @@
         th.textContent = isActive ? `${base} ▼` : base;
         th.classList.toggle("text-indigo-300", isActive);
         th.classList.toggle("text-slate-400", !isActive);
-      });
-    }
-
-    function bindLeaderboardControls(onSelectItem = null, onSortChange = null) {
-      leaderboardState.onSelect = onSelectItem;
-      leaderboardState.onSortChange = onSortChange;
-
-      document.querySelectorAll("[data-sort-key]").forEach((th) => {
-        const trigger = () => {
-          const key = th.getAttribute("data-sort-key");
-          if (!key) return;
-          leaderboardState.sortBy = key;
-          if (typeof leaderboardState.onSortChange === "function") {
-            leaderboardState.onSortChange(key);
-          }
-        };
-
-        th.addEventListener("click", trigger);
-        th.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            trigger();
-          }
-        });
       });
     }
 
@@ -2834,7 +3128,7 @@
 
       container.innerHTML = zipEntries
         .map(([zipName, zData]) => {
-          const archiveUrl = buildEeInformatykArchiveUrl(zipName);
+          const archiveUrl = buildEeInformatykZipUrl(zipName);
           const metaParts = [];
           if (zData.period) metaParts.push(`Okres: ${zData.period}`);
           if (zData.set_number) metaParts.push(`Zestaw #${zData.set_number}`);
@@ -2976,26 +3270,72 @@
         });
       });
     }
-
-    // =========================================================================
-    // Initialization Snippet (Run once on page load)
-    // =========================================================================
-    bindLeaderboardControls(
-      (name) => {
-        selectItem(name);
-      },
-      (sortKey) => {
-        state.sortBy = sortKey;
-        const sortSelect = document.getElementById("sortBySelect");
-        if (sortSelect) sortSelect.value = sortKey;
-        renderAll();
-      }
-    );
   </script>
 
   <!-- PHP Explanations/Docs Rendering/Other -->
   <script>
-    // Built-in bilingual reference entries for common EE.09 / INF.03 PHP items
+    function bindPhpDocModalControls(onSelectCallback = null) {
+      const phpDocModal = document.getElementById("phpDocModal");
+      const openBtn = document.getElementById("openPhpDocModalBtn");
+      const closeBtn = document.getElementById("closePhpDocModalBtn");
+      const prevBtn = document.getElementById("phpDocPrevBtn");
+      const nextBtn = document.getElementById("phpDocNextBtn");
+      const copyBtn = document.getElementById("copyPhpDocCodeBtn");
+
+      if (openBtn && phpDocModal) {
+        openBtn.addEventListener("click", () => {
+          if (!phpRefState.currentName) return;
+          populatePhpDocModal();
+          phpDocModal.classList.remove("hidden");
+        });
+      }
+
+      if (closeBtn && phpDocModal) {
+        closeBtn.addEventListener("click", () => phpDocModal.classList.add("hidden"));
+        phpDocModal.addEventListener("click", (e) => {
+          if (e.target === phpDocModal) phpDocModal.classList.add("hidden");
+        });
+      }
+
+      if (prevBtn) {
+        prevBtn.addEventListener("click", () => stepPhpDocModal(-1, onSelectCallback));
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener("click", () => stepPhpDocModal(1, onSelectCallback));
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          const codeEl = document.getElementById("phpDocModalCode");
+          if (!codeEl) return;
+          const temp = document.createElement("textarea");
+          temp.value = codeEl.textContent || "";
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand("copy");
+          document.body.removeChild(temp);
+          copyBtn.textContent = "Skopiowano!";
+          setTimeout(() => {
+            copyBtn.textContent = "Kopiuj kod";
+          }, 1400);
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (!phpDocModal || phpDocModal.classList.contains("hidden")) return;
+        if (e.key === "Escape") {
+          phpDocModal.classList.add("hidden");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepPhpDocModal(-1, onSelectCallback);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepPhpDocModal(1, onSelectCallback);
+        }
+      });
+    }
+
+    // Built-in reference entries for common EE.09 / INF.03 PHP items
     const PHP_EXAM_DOCS = {
       mysqli_connect: {
         summary: "Otwiera połączenie z serwerem bazy danych MySQL/MariaDB (host, użytkownik, hasło, nazwa bazy).",
@@ -3423,7 +3763,7 @@
       return `https://www.php.net/manual/en/${encodeURIComponent(hyphenated)}.php`;
     }
 
-    function getPhpDocEntry(name, mode) {
+    function getPhpDocEntry(name, mode = "functions") {
       const raw = String(name || "").trim();
       const lower = raw.toLowerCase();
       const shortLower = lower.split("\\").pop();
@@ -3437,52 +3777,35 @@
           tip: resolveField(found.tip),
           code: resolveField(found.code),
           manualUrl,
-          isFallback: false,
         };
       }
 
       const isKw = mode === "keywords";
       return {
         summary: isKw
-          ? `Konstrukcja językowa / słowo kluczowe PHP (${raw}) używane do sterowania przepływem programu lub obsługi danych.`
-          : `Wbudowana funkcja PHP (${raw}()) - sprawdź oficjalną dokumentację php.net, aby zobaczyć pełną listę parametrów i wartość zwracaną.`,
-        tip: "Kliknij link do dokumentacji php.net poniżej, aby zobaczyć szczegółowe przykłady.",
-        code: isKw
-          ? `// Przykład użycia: ${raw}\n${raw} /* ... */;`
-          : `$wynik = ${raw}(/* argumenty */);`,
+          ? `Konstrukcja językowa / słowo kluczowe PHP (${raw}).`
+          : `Funkcja PHP (${raw}()) — sprawdź dokumentację php.net po szczegóły parametrów.`,
+        tip: "Kliknij link do php.net, aby zobaczyć pełny opis.",
+        code: isKw ? `// Przykład: ${raw}\n${raw};` : `$wynik = ${raw}();`,
         manualUrl,
-        isFallback: true,
       };
     }
 
-    function renderPhpReference(selectedName, stateRef = {}, filteredItems = []) {
+    function renderPhpReference(selectedName, stateRef = state, filteredItems = []) {
       const mode = stateRef.activeMode || "functions";
       phpRefState.items = Array.isArray(filteredItems) ? filteredItems : [];
       phpRefState.currentName = selectedName;
       phpRefState.mode = mode;
 
-      const inlineCard = document.getElementById("phpDocInlineCard");
-      const inlineTag = document.getElementById("phpDocInlineTag");
       const inlineSummary = document.getElementById("phpDocInlineSummary");
       const inlineCode = document.getElementById("phpDocInlineCode");
       const manualLink = document.getElementById("phpDocManualLink");
-      const expandBtn = document.getElementById("openPhpDocModalBtn");
-
-      if (!inlineCard) return;
-
-      if (inlineTag) {
-        inlineTag.textContent = "Opis i przykład użycia";
-      }
-      if (expandBtn) {
-        expandBtn.textContent = "Powiększ opis";
-      }
 
       if (!selectedName) {
         if (inlineSummary) {
-          inlineSummary.textContent =
-            "Wybierz funkcję lub słowo kluczowe z listy, aby zobaczyć wyjaśnienie i przykład.";
+          inlineSummary.textContent = "Wybierz funkcję lub słowo kluczowe z listy, aby zobaczyć wyjaśnienie i przykład.";
         }
-        if (inlineCode && inlineCode.parentElement) {
+        if (inlineCode?.parentElement) {
           inlineCode.parentElement.classList.add("hidden");
         }
         return;
@@ -3496,7 +3819,6 @@
       }
       if (manualLink) manualLink.href = doc.manualUrl;
 
-      // Keep modal synced if currently open
       const modal = document.getElementById("phpDocModal");
       if (modal && !modal.classList.contains("hidden")) {
         populatePhpDocModal();
@@ -3533,7 +3855,7 @@
       copyBtn.textContent = "Kopiuj kod";
     }
 
-    function stepPhpDocModal(delta, onSelectCallback = null) {
+    function stepPhpDocModal(delta) {
       if (!phpRefState.items.length) return;
       const currentIdx = phpRefState.items.findIndex((i) => i.name === phpRefState.currentName);
       const nextIdx =
@@ -3543,80 +3865,9 @@
       const nextItem = phpRefState.items[nextIdx];
       if (!nextItem) return;
 
-      phpRefState.currentName = nextItem.name;
-      populatePhpDocModal();
-      if (typeof onSelectCallback === "function") {
-        onSelectCallback(nextItem.name);
-      }
+      state.selectedItemName = nextItem.name;
+      rerenderSelectionOnly(state);
     }
-
-    function bindPhpDocModalControls(onSelectCallback = null) {
-      const modal = document.getElementById("phpDocModal");
-      const openBtn = document.getElementById("openPhpDocModalBtn");
-      const closeBtn = document.getElementById("closePhpDocModalBtn");
-      const prevBtn = document.getElementById("phpDocPrevBtn");
-      const nextBtn = document.getElementById("phpDocNextBtn");
-      const copyBtn = document.getElementById("copyPhpDocCodeBtn");
-
-      if (openBtn && modal) {
-        openBtn.addEventListener("click", () => {
-          if (!phpRefState.currentName) return;
-          populatePhpDocModal();
-          modal.classList.remove("hidden");
-        });
-      }
-
-      if (closeBtn && modal) {
-        closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
-        modal.addEventListener("click", (e) => {
-          if (e.target === modal) modal.classList.add("hidden");
-        });
-      }
-
-      if (prevBtn) {
-        prevBtn.addEventListener("click", () => stepPhpDocModal(-1, onSelectCallback));
-      }
-      if (nextBtn) {
-        nextBtn.addEventListener("click", () => stepPhpDocModal(1, onSelectCallback));
-      }
-
-      if (copyBtn) {
-        copyBtn.addEventListener("click", () => {
-          const codeEl = document.getElementById("phpDocModalCode");
-          if (!codeEl) return;
-          const temp = document.createElement("textarea");
-          temp.value = codeEl.textContent || "";
-          document.body.appendChild(temp);
-          temp.select();
-          document.execCommand("copy");
-          document.body.removeChild(temp);
-          copyBtn.textContent = "Skopiowano!";
-          setTimeout(() => {
-            copyBtn.textContent = "Kopiuj kod";
-          }, 1400);
-        });
-      }
-
-      document.addEventListener("keydown", (e) => {
-        if (!modal || modal.classList.contains("hidden")) return;
-        if (e.key === "Escape") {
-          modal.classList.add("hidden");
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          stepPhpDocModal(-1, onSelectCallback);
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          stepPhpDocModal(1, onSelectCallback);
-        }
-      });
-    }
-
-    // =========================================================================
-    // Initialization (call once on startup, then call renderPhpReference in renderAll)
-    // =========================================================================
-    bindPhpDocModalControls((name) => {
-      selectItem(name);
-    });
   </script>
 
   <!-- ==========================================================================
