@@ -458,6 +458,18 @@
 
       <!-- Ranked Likelihood List -->
       <div id="tldrRankingList" class="divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden"></div>
+      <div id="tldrRankingList" class="divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden"></div>
+
+      <div class="mt-2 flex items-center justify-between gap-2">
+        <span id="tldrRankingCountLabel" class="text-[11px] text-slate-400 tabular-nums"></span>
+        <button
+          id="showMoreTldrBtn"
+          type="button"
+          class="shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 hover:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 transition cursor-pointer"
+        >
+          Pokaż więcej
+        </button>
+      </div>
     </section>
 
     <!-- Trend Chart & Expandable Trend Matrix (with "Show more..." & Obscure Selector) -->
@@ -1315,6 +1327,7 @@
       sourceLabel: "", // Name of the loaded JSON dataset
       activeMode: "all", // "functions" | "keywords" | "all"
       summaryScope: "filtered", // "filtered" | "overall"
+      tldrLimit: 10,
       trendMetric: "calls", // "pctFiles" | "calls" | "pctSets"
       trendLimit: DEFAULT_TREND_LIMIT, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
       search: "",
@@ -1383,6 +1396,7 @@
       bindHeaderControls();
       bindControlStripControls();
       bindTrendsControls();
+      bindTldrControls();
       bindPieChartControls();
       bindFilterControls();
       bindLeaderboardControls(
@@ -2817,6 +2831,90 @@
 
   <!-- TLDR/LIKELINESS Section Rendering/Other -->
   <script>
+    const DEFAULT_TLDR_LIMIT = 10;
+    const PERCENT_STOPS = [0.25, 0.5, 0.75, 1];
+    const ROUND_MULTIPLE = 5;
+
+    function bindTldrControls(){
+      document.getElementById("showMoreTldrBtn").addEventListener("click", () => {
+        const total = computeTier3FilteredAndSorted(state).length;
+        if(state.tldrLimit >= total){
+          let tldrSectionOffset = document.getElementById("likelinessTldrSection").scrollIntoView();
+        }
+        state.tldrLimit = getNextTldrLimit(state.tldrLimit ?? DEFAULT_TLDR_LIMIT, total, DEFAULT_TLDR_LIMIT);
+        renderLikelinessPanel(cacheStore.tier3.items, state);
+      });
+    }
+
+    function updateTldrShowMoreButton(currentLimit, total, defaultLimit = DEFAULT_TLDR_LIMIT) {
+      const btnEl = document.getElementById("showMoreTldrBtn");
+      const countLabelEl = document.getElementById("tldrRankingCountLabel");
+      if (!btnEl) return;
+
+      if (total <= defaultLimit) {
+        btnEl.classList.add("hidden");
+        if (countLabelEl) countLabelEl.textContent = total > 0 ? `Wszystkie (${total})` : "";
+        return;
+      }
+
+      btnEl.classList.remove("hidden");
+      const shown = Math.min(currentLimit, total);
+
+      if (countLabelEl) {
+        countLabelEl.textContent = `Wyświetlono ${shown} z ${total}`;
+      }
+
+      if (shown >= total) {
+        btnEl.textContent = `Zwiń do ${defaultLimit}`;
+      } else {
+        const nextLimit = getNextTldrLimit(shown, total, defaultLimit);
+        const added = nextLimit - shown;
+        console.log(nextLimit);
+        btnEl.textContent = nextLimit >= total
+          ? `Pokaż wszystkie (${total})`
+          : `Pokaż więcej (+${added} → ${nextLimit})`;
+      }
+    }
+    
+    function roundToMultiple(value, multiple = ROUND_MULTIPLE) {
+      const step = Math.max(1, Number(multiple) || 1);
+      return Math.max(step, Math.round(value / step) * step);
+    }
+
+    function getNextTldrLimit(
+      currentLimit,
+      total,
+      defaultLimit = DEFAULT_TLDR_LIMIT,
+      percentStops = PERCENT_STOPS,
+      roundMultiple = ROUND_MULTIPLE
+    ) {
+      const safeTotal = Math.max(0, Number(total) || 0);
+      if (safeTotal === 0) return 0;
+
+      const base = Math.min(safeTotal, Math.max(1, Number(defaultLimit) || roundMultiple));
+      const current = Math.min(safeTotal, Math.max(base, Number(currentLimit) || base));
+
+      // Already at or beyond full list -> collapse back to default
+      if (current >= safeTotal) {
+        return base;
+      }
+
+      // Build deduplicated, strictly increasing stops from percentage thresholds + full total
+      const stops = Array.from(
+        new Set(
+          percentStops
+            .map((ratio) => {
+              if (ratio >= 1) return safeTotal;
+              const rounded = roundToMultiple(safeTotal * ratio, roundMultiple);
+              return Math.min(safeTotal, Math.max(base, rounded));
+            })
+            .sort((a, b) => a - b)
+        )
+      ).filter((stop) => stop > current);
+
+      return stops[0] ?? safeTotal;
+    }
+
     function computeTldrStreak(itemName, stateRef) {
       const rawEntry = getDatasetMode(stateRef.activeMode)?.[itemName];
       if (!rawEntry || !rawEntry.zip_sets) return { streak: 0, totalPeriods: 0 };
@@ -2947,6 +3045,9 @@
       const listEl = document.getElementById("tldrRankingList");
       if (!highlightsEl || !listEl) return;
 
+      const total = computeTier3FilteredAndSorted(state).length;
+      updateTldrShowMoreButton(state.tldrLimit, total, DEFAULT_TLDR_LIMIT);
+
       let accentColor = getModeAccent();
       const tldrBadgeEl = document.getElementById("tldrBadge");
       setTripleAccentColor(tldrBadgeEl, [`bg-${accentColor}-500/15`, `text-${accentColor}-300`, `border-${accentColor}-500/30`],
@@ -3021,7 +3122,7 @@
         .join("");
 
       listEl.innerHTML = byLikelihood
-        .slice(0, 8)
+        .slice(0, state.tldrLimit)
         .map((row, idx) => {
           const tier = getLikelihoodTier(row.likelihood);
           const isSelected = row.name === stateRef?.selectedItemName;
