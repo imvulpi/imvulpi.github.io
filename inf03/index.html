@@ -472,16 +472,35 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="obscureTrendPicker" aria-label="Dodaj rzadszą funkcję lub słowo kluczowe do trendu" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 outline-none max-w-52.5">
-            <option value="">+ Dodaj rzadszy element do wykresu...</option>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select
+            id="obscureTrendPicker"
+            aria-label="Dodaj rzadszą funkcję lub słowo kluczowe do trendu"
+            class="h-7 rounded-md bg-slate-950/90 border border-slate-800 hover:border-slate-700 focus:border-indigo-500/60 px-2 text-[11px] text-slate-200 outline-none max-w-48 transition"
+          >
+            <option value="">+ Dodaj element...</option>
           </select>
 
-          <div class="inline-grid grid-cols-2 p-0.5 rounded-lg bg-slate-950 border border-slate-800 text-xs">
-            <button id="trendMetricPctBtn" type="button" class="px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white">
+          <div class="inline-flex items-center h-7 p-0.5 rounded-md bg-slate-950/90 border border-slate-800 text-[11px]">
+            <button
+              id="trendMetricSetsPctBtn"
+              type="button"
+              class="h-full px-2 rounded-sm font-medium bg-slate-800 text-slate-100 shadow-xs transition"
+            >
+              % zestawów
+            </button>
+            <button
+              id="trendMetricFilesPctBtn"
+              type="button"
+              class="h-full px-2 rounded-sm font-medium text-slate-400 hover:text-slate-200 transition"
+            >
               % plików okresu
             </button>
-            <button id="trendMetricCallsBtn" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white">
+            <button
+              id="trendMetricCallsBtn"
+              type="button"
+              class="h-full px-2 rounded-sm font-medium text-slate-400 hover:text-slate-200 transition"
+            >
               Wywołania
             </button>
           </div>
@@ -1057,6 +1076,7 @@
       cacheStore.tier1.modeDatasetRef = dataset;
       cacheStore.tier1.modeRef = activeMode;
       cacheStore.tier1.periodLookup = lookup;
+      console.log(lookup);
       return lookup;
     }
 
@@ -1296,13 +1316,13 @@
       sourceLabel: "", // Name of the loaded JSON dataset
       activeMode: "all", // "functions" | "keywords" | "all"
       summaryScope: "filtered", // "filtered" | "overall"
-      trendMetric: "pct", // "pct" | "calls"
+      trendMetric: "calls", // "pctFiles" | "calls" | "pctSets"
       trendLimit: DEFAULT_TREND_LIMIT, // Expands via "Show more..." (6 -> 15 -> 30 -> ALL)
       search: "",
       fromPeriod: "MIN",
       toPeriod: "MAX",
       exam: "ALL",
-      sortBy: "calls", // "calls" | "pctFiles" | "pctSets" | "files" | "sets"
+      sortBy: "pctSets", // "calls" | "pctFiles" | "pctSets" | "files" | "sets"
       selectedItemName: null, // Name of the currently selected entry (function/keyword)
       activeTrendSeries: [],
       lang: "none" // "none" | "php" | "javascript"
@@ -2004,14 +2024,18 @@
 
     function bindTrendsControls(){
       // Trend controls use fast path (no Tier 1-3 recomputation)
-      document.getElementById("trendMetricPctBtn").addEventListener("click", () => {
-        state.trendMetric = "pct";
+      document.getElementById("trendMetricFilesPctBtn").addEventListener("click", () => {
+        state.trendMetric = "pctFiles";
         rerenderTrendOnly(state);
       });
       document.getElementById("trendMetricCallsBtn").addEventListener("click", () => {
         state.trendMetric = "calls";
         rerenderTrendOnly(state);
       });
+      document.getElementById("trendMetricSetsPctBtn").addEventListener("click", () => {
+        state.trendMetric = "pctSets";
+        rerenderTrendOnly(state);
+      })
 
       document.getElementById("obscureTrendPicker").addEventListener("change", (e) => {
         const chosen = e.target.value;
@@ -2061,43 +2085,44 @@
           : "ALL";
 
       let periodTotalFiles = 0;
+      let periodTotalZips = 0;
       for (const z of zipMetaMap.values()) {
         if (z.period === period && (examFilter === "ALL" || z.exam_code === examFilter)) {
           periodTotalFiles += Number(z.file_count || 0);
+          periodTotalZips++;
         }
       }
 
       const itemIndex = periodLookup.get(name);
+
       let calls = 0;
       let filesWithItem = 0;
-
+      let setsWithCalls = 0;
       if (itemIndex) {
-        if (examFilter === "ALL") {
-          const pStats = itemIndex.byPeriod.get(period);
-          if (pStats) {
-            calls = pStats.calls;
-            filesWithItem = pStats.files;
-          }
-        } else {
-          const entry = getDatasetMode(stateRef.activeMode)?.[name];
-          for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
-            const zMeta = zipMetaMap.get(zipName) || {};
-            const zPeriod = zOcc?.period || zMeta.period;
-            const zExam = String(zOcc?.exam_code || zMeta.exam_code || "").toUpperCase();
-            if (zPeriod === period && zExam === examFilter) {
-              calls += Number(zOcc?.calls || 0);
-              filesWithItem +=
-                typeof zOcc?.file_count === "number"
-                  ? Number(zOcc.file_count)
-                  : Object.keys(zOcc?.files || {}).length;
+        const entry = getDatasetMode(stateRef.activeMode)?.[name];
+        for (const [zipName, zOcc] of Object.entries(entry?.zip_sets || {})) {
+          const zMeta = zipMetaMap.get(zipName) || {};
+          const zPeriod = zOcc?.period || zMeta.period;
+          const zExam = String(zOcc?.exam_code || zMeta.exam_code || "").toUpperCase();
+          if (zPeriod === period && (zExam === examFilter || examFilter === "ALL")) {
+            calls += Number(zOcc?.calls || 0);
+            if(zOcc?.calls > 0){
+              setsWithCalls += 1;
             }
+            filesWithItem +=
+              typeof zOcc?.file_count === "number"
+                ? Number(zOcc.file_count)
+                : Object.keys(zOcc?.files || {}).length;
           }
         }
       }
+      
+      console.log(`${name} ratio: ${setsWithCalls}/${periodTotalFiles}`);
 
       if (stateRef.trendMetric === "calls") return calls;
       if (periodTotalFiles > 0) {
-        return Number(((filesWithItem / periodTotalFiles) * 100).toFixed(2));
+        if(stateRef.trendMetric === "pctSets") return Number(((setsWithCalls / periodTotalZips) * 100).toFixed(2));
+        if(stateRef.trendMetric === "pctFiles") return Number(((filesWithItem / periodTotalFiles) * 100).toFixed(2));
       }
 
       const trendItem = stateRef.activeMode === "all" ? cacheStore.tier1.allPeriods :  dataset.trends_by_period?.[stateRef.activeMode]?.[period]?.items?.[name];
@@ -2137,18 +2162,25 @@
       const svg = document.getElementById("trendSvgChart");
       const picker = document.getElementById("obscureTrendPicker");
       const modeLabel = state.activeMode === "all" ? "Funkcji i Słow kluczowych" : (state.activeMode === "functions" ? "Funkcji" : "Słow kluczowych");
-      const metricLabel = state.trendMetric === "pct" ? `% plików ${getPrettyLanguage()} w okresie` : "Wywołania";
+      const metricLabel = state.trendMetric === "pctFiles" ? `% plików ${getPrettyLanguage()} w okresie` : state.trendMetric === "pctSets" ? "% Zestawów" : "Wywołania";
 
       document.getElementById("trendChartTitle").textContent = `Trend: ${modeLabel} (${metricLabel})`;
 
-      const pctBtn = document.getElementById("trendMetricPctBtn");
+      const setPctBtn = document.getElementById("trendMetricSetsPctBtn");
+      const filePctBtn = document.getElementById("trendMetricFilesPctBtn");
       const callsBtn = document.getElementById("trendMetricCallsBtn");
-      if (state.trendMetric === "pct") {
-        pctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
+      if (state.trendMetric === "pctFiles") {
+        filePctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
         callsBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
-      } else {
+        setPctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+      } else if(state.trendMetric == "calls") {
         callsBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
-        pctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+        filePctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+        setPctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+      } else if(state.trendMetric === "pctSets"){
+        setPctBtn.className = "px-2.5 py-1 rounded-md font-medium bg-slate-800 text-white cursor-pointer";
+        filePctBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
+        callsBtn.className = "px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white cursor-pointer";
       }
 
       const allBucketNames = Object.keys(getDatasetMode(state.activeMode) || {}).sort((a, b) =>
@@ -2200,7 +2232,7 @@
             allValues.push(getTrendValueForPeriod(name, p, state));
           }
         }
-        const maxVal = state.trendMetric === "pct" ? 100 : Math.max(5, ...allValues);
+        const maxVal = state.trendMetric.includes("pct") ? 100 : Math.max(5, ...allValues);
 
         const xAt = (idx) => {
           if (periods.length === 1) return padLeft + plotW / 2;
@@ -2213,13 +2245,13 @@
 
         const parts = [];
         const ticks =
-          state.trendMetric === "pct"
+          state.trendMetric.includes("pct")
             ? [0, 25, 50, 75, 100]
             : [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
 
         ticks.forEach((tickVal) => {
           const y = yAt(tickVal);
-          const label = state.trendMetric === "pct" ? `${tickVal}%` : `${tickVal}`;
+          const label = state.trendMetric.includes("pct") ? `${tickVal}%` : `${tickVal}`;
           parts.push(`<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#1e293b" stroke-dasharray="4 4" />`);
           parts.push(`<text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${label}</text>`);
         });
@@ -2266,7 +2298,7 @@
 
           parts.push(`<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />`);
           pts.forEach((pt) => {
-            const unit = state.trendMetric === "pct" ? "%" : "";
+            const unit = state.trendMetric.includes("pct") ? "%" : "";
             parts.push(
               `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" fill="${color}" stroke="#0f172a" stroke-width="1.5"><title>${escapeHtml(name)} (${pt.period}): ${pt.val}${unit}</title></circle>`
             );
@@ -2322,7 +2354,7 @@
           const cells = periods
             .map((p) => {
               const val = getTrendValueForPeriod(itemName, p, state);
-              const formatted = state.trendMetric === "pct" ? `${val.toFixed(1)}%` : `${val}`;
+              const formatted = state.trendMetric.includes("pct") ? `${val.toFixed(1)}%` : `${val}`;
               const hasActivity = Number(val) > 0;
               return `<td class="py-2 px-2.5 text-right font-mono whitespace-nowrap ${
                 hasActivity ? "text-slate-200 font-medium" : "text-slate-600"
@@ -2358,7 +2390,7 @@
       document.getElementById("kpiFilesLabel").textContent = isFiltered ? `Pasujące pliki ${getPrettyLanguage()}` : `Łącznie plików ${getPrettyLanguage()}`;
       document.getElementById("kpiZipsLabel").textContent = isFiltered ? "Pasujące zestawy ZIP" : "Łącznie zestawów ZIP";
       document.getElementById("kpiSpanLabel").textContent = isFiltered ? "Filtrowany zakres dat" : "Pełny zakres zbioru";
-      document.getElementById("kpiTopLabel").textContent = isFiltered ? "Najwyższe pokrycie plików (filtrowane)" : "Najwyższe pokrycie plików (ogółem)";
+      document.getElementById("kpiTopLabel").textContent = isFiltered ? "Najwyższe pokrycie zestawów (filtrowane)" : "Najwyższe pokrycie zestawów (ogółem)";
 
       document.getElementById("kpiTotalFiles").textContent = totalFiles;
       document.getElementById("kpiMysqliNote").textContent =
@@ -2394,8 +2426,8 @@
 
       if (filteredItems.length > 0) {
         const top = filteredItems[0];
-        kpiTopCoverageEl.textContent = `${top.pctOfFiles.toFixed(1)}%`;
-        document.getElementById("kpiTopName").textContent = `${top.name} (${top.pctOfSets.toFixed(1)}% zestawów)`;
+        kpiTopCoverageEl.textContent = `${top.pctOfSets.toFixed(1)}%`;
+        document.getElementById("kpiTopName").textContent = `${top.name} (${top.pctOfFiles.toFixed(1)}% plików)`;
       } else {
         kpiTopCoverageEl.textContent = "0.0%";
         document.getElementById("kpiTopName").textContent = "Brak pasujących elementów";
