@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel analizy zbioru danych PHP</title>
+  <title>Panel analizy zbioru danych</title>
   <link rel="stylesheet" href="output.css">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,50 +11,51 @@
   <link rel="icon" href="../graphics/icon.svg">
   <script src="../deps/highlight/highlight.min.js"></script>
   <script src="../deps/highlight/php.min.js"></script>
+  <script src="../deps/highlight/javascript.min.js"></script>
   <script>
     hljs.highlightAll();
   </script>
   <style>
-    #phpDocInlineCode .hljs-keyword,
-    #phpDocModalCode .hljs-keyword,
-    #phpDocInlineCode .hljs-meta,
-    #phpDocModalCode .hljs-meta {
+    #docInlineCode .hljs-keyword,
+    #docModalCode .hljs-keyword,
+    #docInlineCode .hljs-meta,
+    #docModalCode .hljs-meta {
       color: #c084fc; /* purple-400 */
       font-weight: 600;
     }
-    #phpDocInlineCode .hljs-string,
-    #phpDocModalCode .hljs-string {
+    #docInlineCode .hljs-string,
+    #docModalCode .hljs-string {
       color: #34d399; /* emerald-400 */
     }
-    #phpDocInlineCode .hljs-variable,
-    #phpDocModalCode .hljs-variable {
+    #docInlineCode .hljs-variable,
+    #docModalCode .hljs-variable {
       color: #38bdf8; /* sky-400 */
     }
-    #phpDocInlineCode .hljs-title,
-    #phpDocModalCode .hljs-title,
-    #phpDocInlineCode .hljs-built_in,
-    #phpDocModalCode .hljs-built_in {
+    #docInlineCode .hljs-title,
+    #docModalCode .hljs-title,
+    #docInlineCode .hljs-built_in,
+    #docModalCode .hljs-built_in {
       color: #818cf8; /* indigo-400 */
     }
-    #phpDocInlineCode .hljs-number,
-    #phpDocModalCode .hljs-number,
-    #phpDocInlineCode .hljs-literal,
-    #phpDocModalCode .hljs-literal {
+    #docInlineCode .hljs-number,
+    #docModalCode .hljs-number,
+    #docInlineCode .hljs-literal,
+    #docModalCode .hljs-literal {
       color: #fbbf24; /* amber-400 */
     }
-    #phpDocInlineCode .hljs-comment,
-    #phpDocModalCode .hljs-comment {
+    #docInlineCode .hljs-comment,
+    #docModalCode .hljs-comment {
       color: #64748b; /* slate-500 */
       font-style: italic;
     }
-    #phpDocInlineCode .hljs-tag,
-    #phpDocModalCode .hljs-tag,
-    #phpDocInlineCode .hljs-name,
-    #phpDocModalCode .hljs-name {
+    #docInlineCode .hljs-tag,
+    #docModalCode .hljs-tag,
+    #docInlineCode .hljs-name,
+    #docModalCode .hljs-name {
       color: #f472b6; /* pink-400 */
     }
-    #phpDocInlineCode .hljs-attr,
-    #phpDocModalCode .hljs-attr {
+    #docInlineCode .hljs-attr,
+    #docModalCode .hljs-attr {
       color: #fcd34d; /* amber-300 */
     }
   </style>
@@ -71,59 +72,72 @@
     <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-7 space-y-5 my-auto">
       <!-- Modal Header -->
       <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base shrink-0">
-            PHP
-          </div>
-          <div>
-            <h2 id="gateTitle" class="text-lg sm:text-xl font-bold text-white">
-              Eksplorator statystyk PHP
-            </h2>
-            <p id="gateSubtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">
-              Otwórz gotowy zbiór danych z serwera, aby od razu przeglądać funkcje i słowa kluczowe.
-            </p>
-          </div>
+        <div>
+          <h2 id="gateTitle" class="text-lg sm:text-xl font-bold text-white">
+            Eksplorator statystyk JS i PHP
+          </h2>
+          <p id="gateSubtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Wybierz gotowy zbiór danych z serwera, aby od razu przeglądać funkcje i słowa kluczowe.
+          </p>
         </div>
-        <button id="closeGateBtn" type="button" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+        <button id="closeGateBtn" type="button" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
           Zamknij
         </button>
       </div>
 
-      <!-- Primary Expected Action: Load Dataset From Server -->
-      <div class="rounded-2xl bg-indigo-950/35 border border-indigo-500/35 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="space-y-1">
-          <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-            ZBIÓR Z SERWERA
-          </span>
-          <h3 class="text-sm sm:text-base font-semibold text-white">
-            Wyświetl zbiór danych z serwera
-          </h3>
-          <p class="text-xs text-slate-300/90">
-            Nie potrzebujesz własnego pliku - kliknij, aby otworzyć <code class="text-indigo-300">php_function_stats.json</code> z serwera i przejść do analizy.
-          </p>
-        </div>
+      <!-- Primary Expected Action: Two Major Half-and-Half Buttons (JS & PHP) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          id="gateFetchJsBtn"
+          type="button"
+          data-lang="js"
+          class="group rounded-2xl p-5 sm:p-6 text-left bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 transition shadow-lg flex flex-col justify-between gap-5 cursor-pointer"
+        >
+          <div class="space-y-2">
+            <span class="inline-block px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-300/30">
+              JS
+            </span>
+            <h3 id="gateFetchJsLabel" class="text-base sm:text-lg font-bold text-white">
+              Otwórz dane JS
+            </h3>
+            <p class="text-xs text-amber-100/80">
+              Zbiór danych z serwera (<code class="text-amber-200">js_function_stats.json</code>) do analizy funkcji i słów kluczowych JavaScript.
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between text-xs font-semibold text-amber-200 pt-2 border-t border-amber-400/20">
+            <span>Wybierz JS</span>
+            <svg class="w-4 h-4 text-amber-300 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </div>
+        </button>
 
         <button
-          id="gateFetchLocalBtn"
+          id="gateFetchPhpBtn"
           type="button"
-          class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/30 transition shadow-lg shrink-0 cursor-pointer"
+          data-lang="php"
+          class="group rounded-2xl p-5 sm:p-6 text-left bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/35 transition shadow-lg flex flex-col justify-between gap-5 cursor-pointer"
         >
-          <svg class="w-4 h-4 text-indigo-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-          </svg>
-          <span id="gateFetchLocalLabel">Otwórz dane z serwera</span>
-        </button>
-      </div>
+          <div class="space-y-2">
+            <span class="inline-block px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-white/15 text-indigo-100 border border-white/20">
+              PHP
+            </span>
+            <h3 id="gateFetchPhpLabel" class="text-base sm:text-lg font-bold text-white">
+              Otwórz dane PHP
+            </h3>
+            <p class="text-xs text-indigo-100/85">
+              Zbiór danych z serwera (<code class="text-white">php_function_stats.json</code>) do analizy funkcji i słów kluczowych PHP.
+            </p>
+          </div>
 
-      <!-- Source Reference Link -->
-      <div class="rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-        <span class="text-slate-400">
-          Źródło archiwum zadań: <span class="text-slate-200 font-medium">ee-informatyk.pl</span>
-        </span>
-        <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-400 hover:text-indigo-300 font-medium break-all">
-          <span>https://ee-informatyk.pl/inf03-ee09/praktyka/</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+          <div class="flex items-center justify-between text-xs font-semibold text-white pt-2 border-t border-white/15">
+            <span>Wybierz PHP</span>
+            <svg class="w-4 h-4 text-indigo-100 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </div>
+        </button>
       </div>
 
       <!-- Modal Error / Status Message -->
@@ -151,7 +165,7 @@
               </svg>
             </div>
             <p class="text-xs sm:text-sm font-medium text-slate-200">
-              Upuść własny <code class="text-indigo-300">php_function_stats.json</code> lub <span class="text-indigo-400 underline">wybierz plik</span>
+              Upuść własny plik JSON (<code class="text-amber-300">js</code> / <code class="text-indigo-300">php</code>) lub <span class="text-indigo-400 underline">wybierz plik</span>
             </p>
             <p class="text-[11px] text-slate-500 mt-1">
               Dla debugowania / testowania niestandardowych plików JSON (<code>functions</code>, <code>keywords</code>, <code>metadata</code>, <code>trends_by_period</code>).
@@ -185,12 +199,12 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base" id="langBox">
             PHP
           </div>
           <div>
             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
-              Eksplorator funkcji i słów kluczowych PHP
+              Eksplorator funkcji i słów kluczowych
             </h1>
             <p id="datasetSubtitle" class="text-xs text-slate-400">
               Oczekiwanie na zbiór danych JSON...
@@ -333,7 +347,7 @@
           <label for="searchInput" class="block text-xs font-medium text-slate-400 mb-1.5">
             Szukaj nazwy
           </label>
-          <input id="searchInput" type="text" placeholder="np. mysqli_query, isset..." class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none" />
+          <input id="searchInput" type="text" placeholder="np. max, date..." class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none" />
         </div>
 
         <div>
@@ -342,7 +356,7 @@
           </label>
           <select id="sortBySelect" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 px-3 py-2.5 text-sm text-white outline-none">
             <option value="calls">Liczba wywołań</option>
-            <option value="pctFiles">% plików PHP</option>
+            <option value="pctFiles">% plików</option>
             <option value="pctSets">% zestawów ZIP</option>
             <option value="files">Liczba plików</option>
             <option value="sets">Liczba zestawów ZIP</option>
@@ -412,7 +426,7 @@
       Likeliness to Appear (TL;DR) Summary Panel
       Computes a weighted exam-likelihood score from:
         - ZIP set breadth (% Sets)
-        - PHP file breadth (% Files)
+        - File breadth (% Files)
         - Consecutive recent period streak
     ========================================================================== -->
     <section id="likelinessTldrSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
@@ -427,7 +441,7 @@
             </h3>
           </div>
           <p id="tldrSubtitle" class="text-xs text-slate-400 mt-1">
-            Ważone pokryciem zestawów ZIP (% zestawów), plików PHP (% plików) oraz serią w ostatnich okresach.
+            Ważone pokryciem zestawów ZIP (% zestawów), plików (% plików) oraz serią w ostatnich okresach.
           </p>
         </div>
 
@@ -500,7 +514,7 @@
       </div>
     </section>
 
-    <!-- Leaderboard / List of PHP Functions & Keywords with a Side Inspector -->
+    <!-- Leaderboard / List of Functions & Keywords with a Side Inspector -->
     <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
       <div class="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden min-w-0">
         <div class="px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
@@ -528,24 +542,24 @@
         </div>
       </div>
 
-      <div id="phpDocModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div id="docModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
         <div class="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto">
           <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3.5">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span id="phpDocModalKind" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                <span id="docModalKind" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                   FUNKCJA
                 </span>
-                <span id="phpDocModalPosition" class="text-xs font-mono text-slate-400">1 / 1</span>
+                <span id="docModalPosition" class="text-xs font-mono text-slate-400">1 / 1</span>
               </div>
-              <h3 id="phpDocModalTitle" class="text-lg sm:text-xl font-bold font-mono text-white mt-1 break-all">
+              <h3 id="docModalTitle" class="text-lg sm:text-xl font-bold font-mono text-white mt-1 break-all">
                 mysqli_connect
               </h3>
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
               <button
-                id="phpDocPrevBtn"
+                id="docPrevBtn"
                 type="button"
                 class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
                 title="Poprzedni element (strzałka w lewo)"
@@ -553,7 +567,7 @@
                 ←
               </button>
               <button
-                id="phpDocNextBtn"
+                id="docNextBtn"
                 type="button"
                 class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
                 title="Następny element (strzałka w prawo)"
@@ -561,7 +575,7 @@
                 →
               </button>
               <button
-                id="closePhpDocModalBtn"
+                id="closedocModalBtn"
                 type="button"
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
               >
@@ -570,37 +584,46 @@
             </div>
           </div>
 
-          <div class="space-y-3">
+          <div class="space-y-3" id="docModalContent">
             <div>
-              <div id="phpDocModalDescLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div id="docModalDescLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                 Do czego służy
               </div>
-              <p id="phpDocModalDesc" class="text-sm text-slate-200 leading-relaxed"></p>
+              <p id="docModalDesc" class="text-sm text-slate-200 leading-relaxed"></p>
             </div>
 
-            <div id="phpDocModalTipBox" class="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-xs text-amber-200"></div>
+            <div id="docModalTipBox" class="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-xs text-amber-200"></div>
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span id="phpDocModalCodeLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <span id="docModalCodeLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Przykład egzaminacyjny
                 </span>
                 <button
-                  id="copyPhpDocCodeBtn"
+                  id="copydocCodeBtn"
                   type="button"
                   class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition"
                 >
                   Kopiuj przykład
                 </button>
               </div>
-              <pre class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="phpDocModalCode" class="language-php"></code></pre>
+              <pre class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="docModalCode"></code></pre>
             </div>
           </div>
 
+          <div id="docModalEmpty" class="hidden rounded-xl bg-slate-900/70 border border-slate-800 px-4 py-8 text-center space-y-2">
+            <p class="text-sm font-medium text-slate-300">
+              Brak dokumentacji dla tego wpisu
+            </p>
+            <p id="docModalEmptyHint" class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+              Ten element nie ma jeszcze dodanego opisu, wskazówki ani przykładu egzaminacyjnego.
+            </p>
+          </div>
+
           <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
-            <span id="phpDocModalNavHint" class="text-slate-500">Wskazówka: użyj strzałek ← / → do przełączania pozycji, Esc aby zamknąć.</span>
+            <span id="docModalNavHint" class="text-slate-500">Wskazówka: użyj strzałek ← / → do przełączania pozycji, Esc aby zamknąć.</span>
             <a
-              id="phpDocModalExternalLink"
+              id="docModalExternalLink"
               href="https://www.php.net/manual/pl/"
               target="_blank"
               rel="noopener noreferrer"
@@ -629,14 +652,14 @@
         </div>
 
         <!-- 1. Inline Reference Card (drop inside #detailInspector above #detailSetsContainer) -->
-        <div id="phpDocInlineCard" class="rounded-xl bg-indigo-950/30 border border-indigo-500/25 p-3.5 space-y-2.5">
+        <div id="docInlineCard" class="rounded-xl bg-indigo-950/30 border border-indigo-500/25 p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span id="phpDocInlineTag" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+            <span id="docInlineTag" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
               Szybki opis i przykład
             </span>
             <div class="flex items-center gap-2">
               <a
-                id="phpDocManualLink"
+                id="docManualLink"
                 href="https://www.php.net/manual/pl/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -645,7 +668,7 @@
                 php.net ↗
               </a>
               <button
-                id="openPhpDocModalBtn"
+                id="opendocModalBtn"
                 type="button"
                 class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600/80 hover:bg-indigo-500 text-white transition"
               >
@@ -654,11 +677,11 @@
             </div>
           </div>
 
-          <p id="phpDocInlineSummary" class="text-xs text-slate-200 leading-relaxed">
+          <p id="docInlineSummary" class="text-xs text-slate-200 leading-relaxed">
             Wybierz funkcję lub słowo kluczowe, aby zobaczyć opis i przykład użycia na egzaminie.
           </p>
 
-          <pre class="rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="phpDocInlineCode" class="language-php"></code></pre>
+          <pre class="rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-200 overflow-x-auto leading-relaxed"><code id="docInlineCode"></code></pre>
         </div>
 
         <div id="detailSetsContainer" class="h-112 overflow-y-auto overscroll-contain space-y-3 pr-1 min-h-0">
@@ -672,7 +695,7 @@
 
   <!-- Footer with general information and annotations to the source. -->
   <footer class="border-t border-slate-900 bg-slate-950 py-5 text-center text-xs text-slate-500 space-y-1">
-    <div>Eksplorator funkcji i słów kluczowych PHP &bull; Funkcje i słowa kluczowe są ściśle odizolowane.</div>
+    <div>Eksplorator funkcji i słów kluczowych PHP/JavaScript i inne</div>
     <div>
       Odnośnik do archiwum:
       <a href="https://ee-informatyk.pl/inf03-ee09/praktyka/" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-indigo-300 underline">
@@ -698,7 +721,7 @@
             Szybki przewodnik i skróty klawiszowe
           </h3>
           <p id="firstVisitModalSubtitle" class="text-xs text-slate-400 mt-0.5">
-            Przeglądaj funkcje i słowa kluczowe PHP w zestawach egzaminacyjnych, sprawdzaj źródła plików i szybko nawiguj po widoku.
+            Przeglądaj funkcje i słowa kluczowe PHP/JS w zestawach egzaminacyjnych, sprawdzaj źródła plików i szybko nawiguj po widoku.
           </p>
         </div>
         <button
@@ -746,7 +769,7 @@
         <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-200 space-y-1">
           <div class="font-semibold">Warto wiedzieć</div>
           <p>
-            Funkcje i słowa kluczowe są utrzymywane w osobnych kategoriach, a kliknięcie dowolnego wiersza wyświetla po prawej stronie jego zestawy ZIP, linki do archiwum oraz wystąpienia w plikach <code class="font-mono">.php</code>.
+            Funkcje i słowa kluczowe są utrzymywane w osobnych kategoriach, a kliknięcie dowolnego wiersza wyświetla po prawej stronie jego zestawy ZIP, linki do archiwum oraz wystąpienia w plikach.
           </p>
         </div>
       </div>
@@ -774,7 +797,7 @@
      * Returns true if any blocking modal is currently visible.
      */
     function getOpenModalElement() {
-      const modalIds = ["firstVisitShortcutsModal", "phpDocModal", "setDetailModal", "jsonGateModal"];
+      const modalIds = ["firstVisitShortcutsModal", "docModal", "setDetailModal", "jsonGateModal"];
       for (const id of modalIds) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains("hidden")) {
@@ -938,7 +961,7 @@
             ...(zMeta && typeof zMeta === "object" ? zMeta : {}),
             period: zMeta?.period || "",
             exam_code: String(zMeta?.exam_code || "").toUpperCase(),
-            php_file_count: Number(zMeta?.php_file_count || 0),
+            file_count: Number(zMeta?.file_count || 0),
           };
           zipMetaMap.set(zipName, normalized);
           if (normalized.period) periodSet.add(normalized.period);
@@ -952,7 +975,7 @@
                 zipMetaMap.set(zipName, {
                   period: zOcc?.period || "",
                   exam_code: String(zOcc?.exam_code || "").toUpperCase(),
-                  php_file_count: 0,
+                  file_count: 0,
                 });
               } else {
                 const existing = zipMetaMap.get(zipName);
@@ -1118,20 +1141,20 @@
       const activePeriodSet = new Set();
 
       if (!hasScope) {
-        totalFiles = Number(meta.total_php_files ?? 0);
+        totalFiles = Number(meta.total_files ?? 0);
         totalZips = Number(meta.total_zip_sets ?? zipMetaMap.size);
         for (const p of allPeriods) activePeriodSet.add(p);
 
         if (!totalFiles) {
           for (const z of zipMetaMap.values()) {
-            totalFiles += Number(z.php_file_count || 0);
+            totalFiles += Number(z.file_count || 0);
           }
         }
       } else {
         for (const [zipName, z] of zipMetaMap.entries()) {
           if (matchesActiveScopeFast(z, zipName, zipMetaMap, stateRef)) {
             totalZips += 1;
-            totalFiles += Number(z.php_file_count || 0);
+            totalFiles += Number(z.file_count || 0);
             if (z.period) activePeriodSet.add(z.period);
           }
         }
@@ -1264,7 +1287,8 @@
     // Constants & State 
     // =========================================================================
     const EE_INFORMATYK_BASE_URL = "https://ee-informatyk.pl/inf03-ee09/praktyka/";
-    const DEFAULT_DATASET_URL = "./php_function_stats.json";
+    const DEFAULT_PHP_DATASET_URL = "./php_function_stats.json";
+    const DEFAULT_JS_DATASET_URL = "./js_function_stats.json";
     const DEFAULT_TREND_LIMIT = 6;
 
     const state = {
@@ -1281,6 +1305,7 @@
       sortBy: "calls", // "calls" | "pctFiles" | "pctSets" | "files" | "sets"
       selectedItemName: null, // Name of the currently selected entry (function/keyword)
       activeTrendSeries: [],
+      lang: "none" // "none" | "php" | "javascript"
     };
 
     const SORT_CONFIG = {
@@ -1350,7 +1375,7 @@
           renderLeaderboard(computeTier3FilteredAndSorted(state), state);
         }
       );
-      bindPhpDocModalControls(selectItem);
+      binddocModalControls(selectItem);
     }
 
     // =========================================================================
@@ -1386,6 +1411,7 @@
       state.trendLimit = DEFAULT_TREND_LIMIT;
       state.selectedItemName = null;
       state.activeTrendSeries = [];
+      state.lang = parsed.metadata.language;
       
       const searchInput = document.getElementById("searchInput");
       if (searchInput) searchInput.value = "";
@@ -1501,6 +1527,60 @@
 
   <!-- JSON/Gate Pop/Close/Other -->
   <script>
+    const jsBtn = document.getElementById('gateFetchJsBtn');
+    const phpBtn = document.getElementById('gateFetchPhpBtn');
+    const gateTitle = document.getElementById('gateTitle');
+
+    const BUTTON_ACTIVE_CLASSES = {
+      js: ['ring-2', 'ring-amber-300/80', 'bg-amber-500/25', 'border-amber-300'],
+      php: ['ring-2', 'ring-indigo-300/90', 'bg-indigo-500', 'border-indigo-300'],
+    };
+
+    function clearButtonStyleHighlights() {
+      [jsBtn, phpBtn].forEach((btn) => {
+        if (!btn) return;
+        btn.classList.remove(
+          'ring-2',
+          'ring-amber-300/80',
+          'ring-indigo-300/90',
+          'bg-amber-500/25',
+          'bg-indigo-500',
+          'border-amber-300',
+          'border-indigo-300'
+        );
+      });
+    }
+
+    function applyModalThemeForLanguage(lang) {
+      clearButtonStyleHighlights();
+
+      if (lang === 'js' && jsBtn) {
+        jsBtn.classList.add(...BUTTON_ACTIVE_CLASSES.js);
+      } else if (lang === 'php' && phpBtn) {
+        phpBtn.classList.add(...BUTTON_ACTIVE_CLASSES.php);
+      }
+
+      if (gateTitle) {
+        if (lang === 'js') {
+          gateTitle.textContent = 'Eksplorator statystyk JS';
+        } else if (lang === 'php') {
+          gateTitle.textContent = 'Eksplorator statystyk PHP';
+        } else {
+          gateTitle.textContent = 'Eksplorator statystyk JS i PHP';
+        }
+      }
+    }
+
+    jsBtn?.addEventListener('click', () => {
+      applyModalThemeForLanguage('js');
+      fetchLocalStatsJson(DEFAULT_JS_DATASET_URL);
+    });
+
+    phpBtn?.addEventListener('click', () => {
+      applyModalThemeForLanguage('php');
+      fetchLocalStatsJson(DEFAULT_PHP_DATASET_URL);
+    });
+
     function bindGateControls(){
       // Gate Modal Controls
       const dropZone = document.getElementById("dropZone");
@@ -1526,8 +1606,6 @@
         if (file) readUploadedFile(file);
         e.target.value = "";
       });
-
-      document.getElementById("gateFetchLocalBtn").addEventListener("click", fetchLocalStatsJson);
 
       document.getElementById("gateApplyPasteBtn").addEventListener("click", () => {
         const raw = document.getElementById("gatePasteTextarea").value.trim();
@@ -1609,19 +1687,19 @@
       reader.readAsText(file);
     }
 
-    async function fetchLocalStatsJson() {
+    async function fetchLocalStatsJson(url) {
       try {
         clearGateError();
-        const resp = await fetch(DEFAULT_DATASET_URL, { cache: "no-store" });
+        const resp = await fetch(url, { cache: "no-store" });
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status} (${resp.statusText})`);
         }
         const text = await resp.text();
-        handleJsonText(text, DEFAULT_DATASET_URL);
+        handleJsonText(text, url);
       } catch (err) {
         document.getElementById("gateDeveloperDetails")?.setAttribute("open", "");
         setGateError(
-          `Nie udało się pobrać ${DEFAULT_DATASET_URL} (${err.message}). Możesz wybrać plik lub wkleić JSON poniżej.`
+          `Nie udało się pobrać ${url} (${err.message}). Możesz wybrać plik lub wkleić JSON poniżej.`
         );
       }
     }
@@ -1644,6 +1722,16 @@
     function setTripleAccentColor(element, correctAccent, accentClasses){
       element.classList.remove(...accentClasses);
       element.classList.add(...correctAccent);
+    }
+
+    function getPrettyLanguage(){
+      if(state.lang.toLocaleLowerCase() == "php"){
+        return "PHP";
+      }else if (state.lang.toLocaleLowerCase() == "javascript"){
+        return "JavaScript";
+      }
+
+      return state.lang;
     }
   </script>
 
@@ -1712,9 +1800,18 @@
       document.getElementById("dataSourceBadge").textContent = stateRef.sourceLabel;
       document.getElementById("datasetSubtitle").textContent = `Zbiór: ${
         meta.dataset_dir || "JSON"
-      } • Ogółem: ${meta.total_php_files ?? 0} plików PHP w ${
+      } • Ogółem: ${meta.total_files ?? 0} plików ${getPrettyLanguage()} w ${
         meta.total_zip_sets ?? zipMetaMap.size
       } zestawach ZIP`;
+
+      const langBox = document.getElementById("langBox");
+      if(state.lang == "javascript"){
+        langBox.textContent = "JS";
+        langBox.className = `w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300 font-bold text-base`;
+      }else if(state.lang == "php"){
+        langBox.textContent = "PHP";
+        langBox.className = `w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-base`;
+      }
 
       document.getElementById("funcCountPill").textContent = funcCount;
       document.getElementById("kwCountPill").textContent = kwCount;
@@ -1761,23 +1858,23 @@
         : "px-3.5 py-2 rounded-lg text-xs sm:text-sm leading-5 font-semibold whitespace-nowrap flex items-center justify-center gap-2 text-slate-400 hover:text-white cursor-pointer";
 
       if (isAll) {
-        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych i funkcji PHP";
+        document.getElementById("activeModeHeading").textContent = `Analiza słów kluczowych i funkcji ${getPrettyLanguage()}`;
         document.getElementById("activeModeDescription").innerHTML =
-          "Konstrukcje językowe, słowa kluczowe i funkcje PHP.";
-        document.getElementById("tableHeading").textContent = "Ranking słów kluczowych i funkcji PHP";
-        document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe i funkcja";
+          `Konstrukcje językowe, słowa kluczowe i funkcje ${getPrettyLanguage()}.`;
+        document.getElementById("tableHeading").textContent = `Ranking słów kluczowych i funkcji ${getPrettyLanguage()}`;
+        document.getElementById("nameColumnHeader").textContent = `Słowo kluczowe i funkcja`;
       } else if (isKw) {
-        document.getElementById("activeModeHeading").textContent = "Analiza słów kluczowych PHP (oddzielna kategoria)";
+        document.getElementById("activeModeHeading").textContent = `Analiza słów kluczowych ${getPrettyLanguage()} (oddzielna kategoria)`;
         document.getElementById("activeModeDescription").innerHTML =
-          "Konstrukcje językowe i słowa kluczowe analizowane niezależnie od funkcji.";
-        document.getElementById("tableHeading").textContent = "Ranking słów kluczowych PHP";
-        document.getElementById("nameColumnHeader").textContent = "Słowo kluczowe";
+          `Konstrukcje językowe i słowa kluczowe analizowane niezależnie od funkcji.`;
+        document.getElementById("tableHeading").textContent = `Ranking słów kluczowych ${getPrettyLanguage()}`;
+        document.getElementById("nameColumnHeader").textContent = `Słowo kluczowe`;
       } else {
-        document.getElementById("activeModeHeading").textContent = "Analiza funkcji PHP";
+        document.getElementById("activeModeHeading").textContent = `Analiza funkcji ${getPrettyLanguage()}`;
         document.getElementById("activeModeDescription").innerHTML =
-          "Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe.";
-        document.getElementById("tableHeading").textContent = "Ranking funkcji PHP";
-        document.getElementById("nameColumnHeader").textContent = "Funkcja";
+          `Samodzielne funkcje, wywołania z przestrzenią nazw oraz wywołania obiektowe.`;
+        document.getElementById("tableHeading").textContent = `Ranking funkcji ${getPrettyLanguage()}`;
+        document.getElementById("nameColumnHeader").textContent = `Funkcja`;
       }
     }
   </script>
@@ -1844,7 +1941,7 @@
         (scopeParts.length ? ` • ${scopeParts.join(", ")}` : "");
 
       document.getElementById("scopeDenominatorNote").textContent =
-        `Mianownik: ${totalFiles} plików PHP, ${totalZips} zestawów ZIP (${
+        `Mianownik: ${totalFiles} plików ${getPrettyLanguage()}, ${totalZips} zestawów ZIP (${
           isFiltered ? "filtr" : "ogółem"
         }).`;
 
@@ -1966,7 +2063,7 @@
       let periodTotalFiles = 0;
       for (const z of zipMetaMap.values()) {
         if (z.period === period && (examFilter === "ALL" || z.exam_code === examFilter)) {
-          periodTotalFiles += Number(z.php_file_count || 0);
+          periodTotalFiles += Number(z.file_count || 0);
         }
       }
 
@@ -2040,7 +2137,7 @@
       const svg = document.getElementById("trendSvgChart");
       const picker = document.getElementById("obscureTrendPicker");
       const modeLabel = state.activeMode === "all" ? "Funkcji i Słow kluczowych" : (state.activeMode === "functions" ? "Funkcji" : "Słow kluczowych");
-      const metricLabel = state.trendMetric === "pct" ? "% plików PHP w okresie" : "Wywołania";
+      const metricLabel = state.trendMetric === "pct" ? `% plików ${getPrettyLanguage()} w okresie` : "Wywołania";
 
       document.getElementById("trendChartTitle").textContent = `Trend: ${modeLabel} (${metricLabel})`;
 
@@ -2258,16 +2355,16 @@
       const isFiltered = stateRef.summaryScope === "filtered" && hasActiveScopeFilters(stateRef);
       const { totalFiles, totalZips, activePeriods } = getScopeDenominators(stateRef);
 
-      document.getElementById("kpiFilesLabel").textContent = isFiltered ? "Pasujące pliki PHP" : "Łącznie plików PHP";
+      document.getElementById("kpiFilesLabel").textContent = isFiltered ? `Pasujące pliki ${getPrettyLanguage()}` : `Łącznie plików ${getPrettyLanguage()}`;
       document.getElementById("kpiZipsLabel").textContent = isFiltered ? "Pasujące zestawy ZIP" : "Łącznie zestawów ZIP";
       document.getElementById("kpiSpanLabel").textContent = isFiltered ? "Filtrowany zakres dat" : "Pełny zakres zbioru";
       document.getElementById("kpiTopLabel").textContent = isFiltered ? "Najwyższe pokrycie plików (filtrowane)" : "Najwyższe pokrycie plików (ogółem)";
 
       document.getElementById("kpiTotalFiles").textContent = totalFiles;
       document.getElementById("kpiMysqliNote").textContent =
-        typeof meta.assume_mysqli_in_file === "boolean"
-          ? `Fallback mysqli: ${meta.assume_mysqli_in_file ? "Włączony" : "Wyłączony"}`
-          : "Fallback mysqli: —";
+        typeof meta.options.assume_mysqli_in_file === "boolean"
+          ? `Fallback mysqli: ${meta.options.assume_mysqli_in_file ? "Włączony" : "Wyłączony"}`
+          : "";
 
       document.getElementById("kpiTotalZips").textContent = totalZips;
 
@@ -2465,7 +2562,7 @@
         svg.innerHTML = `<circle cx="140" cy="140" r="105" fill="#0f172a" stroke="#1e293b" stroke-width="2" />
           <text x="140" y="144" text-anchor="middle" fill="#94a3b8" font-size="12">Brak danych</text>`;
         legend.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-4 text-center">Brak pozycji z niezerową wartością w bieżącym zakresie.</div>`;
-        if (readout) readout.textContent = "—";
+        if (readout) readout.textContent = "-";
         if (stapleStrip) stapleStrip.textContent = "";
         return;
       }
@@ -2540,7 +2637,7 @@
         pieState.metric === "calls" ? "wyw." : pieState.metric === "files" ? "plików" : "zestawów";
 
       if (readout && activeSlice) {
-        readout.innerHTML = `<span class="font-mono font-semibold text-white">${escapeHtml(activeSlice.name)}</span> — <span class="text-indigo-300 font-semibold">${activeSlice.value} ${unitText}</span> (${activeSlice.pct.toFixed(1)}%)`;
+        readout.innerHTML = `<span class="font-mono font-semibold text-white">${escapeHtml(activeSlice.name)}</span> - <span class="text-indigo-300 font-semibold">${activeSlice.value} ${unitText}</span> (${activeSlice.pct.toFixed(1)}%)`;
       }
 
       if (stapleStrip && activeSlice) {
@@ -2662,8 +2759,8 @@
       const prevFrom = stateRef.fromPeriod;
       const prevTo = stateRef.toPeriod;
 
-      fromSelect.innerHTML = `<option value="MIN">Najwcześniejszy (${escapeHtml(periods[0] || "—")})</option>`;
-      toSelect.innerHTML = `<option value="MAX">Najnowszy (${escapeHtml(periods[periods.length - 1] || "—")})</option>`;
+      fromSelect.innerHTML = `<option value="MIN">Najwcześniejszy (${escapeHtml(periods[0] || "-")})</option>`;
+      toSelect.innerHTML = `<option value="MAX">Najnowszy (${escapeHtml(periods[periods.length - 1] || "-")})</option>`;
 
       for (const p of periods) {
         const optFrom = document.createElement("option");
@@ -2831,7 +2928,7 @@
         if (names.has("mysqli_fetch_array") || names.has("mysqli_fetch_assoc")) {
           noteEl.classList.remove("hidden");
           noteEl.innerHTML = `<span class="text-sky-300 font-semibold shrink-0">Wskazówka (pobieranie wierszy):</span>
-            <span><code class="text-indigo-300">mysqli_fetch_array</code> i <code class="text-indigo-300">mysqli_fetch_assoc</code> są liczone osobno, ale pełnią tę samą rolę — pobierają wiersz wyniku zapytania do tablicy/słownika.</span>`;
+            <span><code class="text-indigo-300">mysqli_fetch_array</code> i <code class="text-indigo-300">mysqli_fetch_assoc</code> są liczone osobno, ale pełnią tę samą rolę - pobierają wiersz wyniku zapytania do tablicy/słownika.</span>`;
         } else {
           noteEl.classList.add("hidden");
           noteEl.innerHTML = "";
@@ -3242,39 +3339,39 @@
 
   <!-- PHP Explanations/Docs Rendering/Other -->
   <script>
-    function bindPhpDocModalControls(onSelectCallback = null) {
-      const phpDocModal = document.getElementById("phpDocModal");
-      const openBtn = document.getElementById("openPhpDocModalBtn");
-      const closeBtn = document.getElementById("closePhpDocModalBtn");
-      const prevBtn = document.getElementById("phpDocPrevBtn");
-      const nextBtn = document.getElementById("phpDocNextBtn");
-      const copyBtn = document.getElementById("copyPhpDocCodeBtn");
+    function binddocModalControls(onSelectCallback = null) {
+      const docModal = document.getElementById("docModal");
+      const openBtn = document.getElementById("opendocModalBtn");
+      const closeBtn = document.getElementById("closedocModalBtn");
+      const prevBtn = document.getElementById("docPrevBtn");
+      const nextBtn = document.getElementById("docNextBtn");
+      const copyBtn = document.getElementById("copydocCodeBtn");
 
-      if (openBtn && phpDocModal) {
+      if (openBtn && docModal) {
         openBtn.addEventListener("click", () => {
           if (!phpRefState.currentName) return;
-          populatePhpDocModal();
-          phpDocModal.classList.remove("hidden");
+          populatedocModal(getDocEntry());
+          docModal.classList.remove("hidden");
         });
       }
 
-      if (closeBtn && phpDocModal) {
-        closeBtn.addEventListener("click", () => phpDocModal.classList.add("hidden"));
-        phpDocModal.addEventListener("click", (e) => {
-          if (e.target === phpDocModal) phpDocModal.classList.add("hidden");
+      if (closeBtn && docModal) {
+        closeBtn.addEventListener("click", () => docModal.classList.add("hidden"));
+        docModal.addEventListener("click", (e) => {
+          if (e.target === docModal) docModal.classList.add("hidden");
         });
       }
 
       if (prevBtn) {
-        prevBtn.addEventListener("click", () => stepPhpDocModal(-1, onSelectCallback));
+        prevBtn.addEventListener("click", () => stepdocModal(-1, onSelectCallback));
       }
       if (nextBtn) {
-        nextBtn.addEventListener("click", () => stepPhpDocModal(1, onSelectCallback));
+        nextBtn.addEventListener("click", () => stepdocModal(1, onSelectCallback));
       }
 
       if (copyBtn) {
         copyBtn.addEventListener("click", () => {
-          const codeEl = document.getElementById("phpDocModalCode");
+          const codeEl = document.getElementById("docModalCode");
           if (!codeEl) return;
           const temp = document.createElement("textarea");
           temp.value = codeEl.textContent || "";
@@ -3290,298 +3387,643 @@
       }
 
       document.addEventListener("keydown", (e) => {
-        if (!phpDocModal || phpDocModal.classList.contains("hidden")) return;
+        if (!docModal || docModal.classList.contains("hidden")) return;
         if (e.key === "Escape") {
-          phpDocModal.classList.add("hidden");
+          docModal.classList.add("hidden");
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
-          stepPhpDocModal(-1, onSelectCallback);
+          stepdocModal(-1, onSelectCallback);
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          stepPhpDocModal(1, onSelectCallback);
+          stepdocModal(1, onSelectCallback);
         }
       });
     }
 
     // Built-in reference entries for common EE.09 / INF.03 PHP items
     const PHP_EXAM_DOCS = {
-      mysqli_connect: {
-        summary: "Otwiera połączenie z serwerem bazy danych MySQL/MariaDB (host, użytkownik, hasło, nazwa bazy).",
-        tip: "Zapamiętaj kolejność argumentów: serwer, użytkownik, hasło, nazwa_bazy.",
-        code: `$conn = mysqli_connect("localhost", "root", "", "sklep");\nif (!$conn) {\n    exit("Błąd połączenia");\n}`,
-      },
-      mysqli_query: {
-        summary: "Wykonuje zapytanie SQL (SELECT, INSERT, UPDATE, DELETE) na aktywnym połączeniu z bazą.",
-        tip: "Pierwszym argumentem jest połączenie $conn, a drugim treść zapytania SQL.",
-        code: `$sql = "SELECT nazwa, cena FROM towary WHERE promocja = 1;";\n$result = mysqli_query($conn, $sql);`,
-      },
-      mysqli_fetch_array: {
-        summary: "Pobiera jeden wiersz wyniku zapytania jako tablicę asocjacyjną, numeryczną lub obie - zwykle w pętli while.",
-        tip: "W zadaniach egzaminacyjnych działa zamiennie z mysqli_fetch_assoc przy odwołaniu po nazwach kolumn.",
-        code: `while ($row = mysqli_fetch_array($result)) {\n    echo "<li>" . $row["nazwa"] . " - " . $row["cena"] . " zł</li>";\n}`,
-      },
-      mysqli_fetch_assoc: {
-        summary: "Pobiera kolejny wiersz wyniku zapytania jako tablicę asocjacyjną (kluczami są nazwy kolumn).",
-        tip: "Czytelniejsza alternatywa dla mysqli_fetch_array, gdy odwołujesz się przez $row['kolumna'].",
-        code: `while ($row = mysqli_fetch_assoc($result)) {\n    echo "<p>" . $row["imie"] . " " . $row["nazwisko"] . "</p>";\n}`,
-      },
-      mysqli_fetch_row: {
-        summary: "Pobiera jeden wiersz wyniku jako zwykłą tablicę indeksowaną liczbami od 0 ($row[0], $row[1], ...).",
-        tip: "Wygodne przy pojedynczych wynikach, np. SELECT COUNT(*) - odczyt przez $row[0].",
-        code: `$row = mysqli_fetch_row($result);\necho "Liczba rekordów: " . $row[0];`,
-      },
-      mysqli_close: {
-        summary: "Zamyka wcześniej otwarte połączenie z bazą danych MySQL na końcu skryptu.",
-        tip: "Klucze oceniania na egzaminie niemal zawsze sprawdzają wywołanie mysqli_close($conn).",
-        code: `mysqli_close($conn);`,
-      },
-      mysqli_num_rows: {
-        summary: "Zwraca liczbę wierszy zwróconych przez zapytanie SELECT.",
-        tip: "Przydatne do sprawdzenia, czy zapytanie zwróciło jakiekolwiek rekordy.",
-        code: `if (mysqli_num_rows($result) > 0) {\n    // wyświetl wyniki\n}`,
-      },
-      echo: {
-        summary: "Wypisuje tekst lub kod HTML bezpośrednio do generowanej strony internetowej.",
-        tip: "Konstrukcja językowa - nawiasy są opcjonalne (np. echo 'OK';).",
-        code: `echo "<h3>Witaj, " . $_POST["login"] . "!</h3>";`,
-      },
-      isset: {
-        summary: "Sprawdza, czy zmienna lub pole formularza istnieje i nie ma wartości null - kluczowe przed odczytem $_POST / $_GET.",
-        tip: "Zapobiega błędom 'Undefined array key' przed pierwszym wysłaniem formularza.",
-        code: `if (isset($_POST["wyslij"]) && !empty($_POST["nazwa"])) {\n    $nazwa = $_POST["nazwa"];\n}`,
-      },
-      empty: {
-        summary: "Sprawdza, czy zmienna lub pole formularza jest puste ('', 0, null, false lub nieustawione).",
-        tip: "Często używane jako !empty($_POST['pole']) do walidacji wypełnienia formularza.",
-        code: `if (!empty($_POST["email"])) {\n    // zapisz do bazy\n}`,
-      },
-      $_post: {
-        summary: "Superglobalna tablica asocjacyjna przechowująca dane wysłane formularzem z metodą method=\"post\".",
-        tip: "Klucze muszą dokładnie odpowiadać atrybutowi name=\"...\" pola w formularzu HTML.",
-        code: `<form method="post">\n  <input type="text" name="miasto">\n</form>\n<?php $miasto = $_POST["miasto"] ?? ""; ?>`,
-      },
-      $_get: {
-        summary: "Superglobalna tablica asocjacyjna przechowująca parametry przekazane w adresie URL lub formularzem GET.",
-        tip: "Przykład: strona.php?id=5 ustawia $_GET['id'] na wartość '5'.",
-        code: `if (isset($_GET["id"])) {\n    $id = (int)$_GET["id"];\n}`,
-      },
-      $_cookie: {
-        summary: "Superglobalna tablica asocjacyjna zawierająca pliki cookie przesłane przez przeglądarkę.",
-        tip: "Ciasteczko zapisane przez setcookie() jest widoczne w $_COOKIE przy kolejnym odświeżeniu.",
-        code: `if (isset($_COOKIE["wizyta"])) {\n    echo "Witamy ponownie!";\n}`,
-      },
-      setcookie: {
-        summary: "Wysyła plik cookie do przeglądarki (nazwa, wartość, czas wygaśnięcia w sekundach).",
-        tip: "Musi zostać wywołana przed wysłaniem jakiegokolwiek kodu HTML do przeglądarki.",
-        code: `setcookie("wizyta", "1", time() + 3600); // ważne 1 godzinę`,
-      },
-      foreach: {
-        summary: "Iteruje po wszystkich elementach lub parach klucz => wartość w tablicy.",
-        tip: "Wygodna pętla do generowania list lub opcji <option> z tablic PHP.",
-        code: `foreach ($produkty as $p) {\n    echo "<option>$p</option>";\n}`,
-      },
-      include: {
-        summary: "Dołącza i wykonuje inny plik PHP/HTML (np. nagłówek, stopkę lub konfigurację bazy) w bieżącym skrypcie.",
-        tip: "W razie braku pliku wyświetla ostrzeżenie (require zatrzymuje działanie skryptu).",
-        code: `include "polaczenie.php";`,
-      },
-      require: {
-        summary: "Dołącza wymagany plik PHP i zatrzymuje skrypt błędem krytycznym, jeśli pliku nie ma.",
-        tip: "Stosuj require lub require_once dla kluczowych plików połączenia z bazą.",
-        code: `require_once "config.php";`,
-      },
-      while: {
-        summary: "Powtarza blok kodu dopóki warunek jest prawdziwy - często używana do odczytu wierszy wyniku z bazy.",
-        tip: "Upewnij się, że warunek pętli w końcu stanie się fałszywy, aby uniknąć pętli nieskończonej.",
-        code: `while ($row = mysqli_fetch_assoc($result)) {\n    echo "<p>" . $row["nazwa"] . "</p>";\n}`,
-      },
-      if: {
-        summary: "Wykonuje blok kodu tylko wtedy, gdy podany warunek jest spełniony (prawdziwy).",
-        tip: "Używaj == do porównania wartości lub === do porównania z typem.",
-        code: `if ($wiek >= 18) {\n    echo "Pełnoletni";\n}`,
-      },
-      else: {
-        summary: "Określa alternatywny blok kodu, który wykona się, gdy wcześniejszy warunek if (lub elseif) jest fałszywy.",
-        tip: "Blok else nie ma własnego warunku - wykonuje się we wszystkich pozostałych przypadkach.",
-        code: `if ($punkty >= 50) {\n    echo "Zdane";\n} else {\n    echo "Niezdane";\n}`,
-      },
-      "else if": {
-        summary: "Sprawdza kolejny warunek, gdy poprzedni warunek if był fałszywy (zapisywane jako elseif lub else if).",
-        tip: "Warunki są sprawdzane od góry do dołu - wykona się pierwszy pasujący blok.",
-        code: `if ($ocena == 6) {\n    echo "Celujący";\n} else if ($ocena >= 3) {\n    echo "Pozytywny";\n} else {\n    echo "Niedostateczny";\n}`,
-      },
-      new: {
-        summary: "Tworzy nową instancję (obiekt) wskazanej klasy, wywołując konstruktor __construct(), jeśli istnieje.",
-        tip: "W stylu obiektowym mysqli: $db = new mysqli('localhost', 'root', '', 'baza'); otwiera połączenie.",
-        code: `$konto = new KontoBankowe("Jan Kowalski");`,
-      },
-      exit: {
-        summary: "Natychmiast kończy wykonywanie bieżącego skryptu (opcjonalnie wypisując komunikat).",
-        tip: "Synonim funkcji die(); często stosowany po header('Location: ...'), aby przerwać dalszy kod.",
-        code: `if (!$conn) {\n    exit("Błąd połączenia z bazą danych");\n}`,
-      },
-      $_session: {
-        summary: "Superglobalna tablica asocjacyjna przechowująca dane użytkownika między kolejnymi żądaniami na serwerze.",
-        tip: "Zawsze wywołaj session_start() na początku każdej strony korzystającej z $_SESSION.",
-        code: `session_start();\n$_SESSION["zalogowany"] = true;\n$_SESSION["login"] = $login;`,
-      },
-      for: {
-        summary: "Powtarza blok kodu określoną liczbę razy (inicjalizacja, warunek kontynuacji, krok).",
-        tip: "Klasyczny wzorzec egzaminacyjny: for ($i = 1; $i <= 10; $i++) np. do generowania tabel lub list.",
-        code: `for ($i = 1; $i <= 5; $i++) {\n    echo "<li>Element $i</li>";\n}`,
-      },
-      array: {
-        summary: "Tworzy tablicę (indeksowaną lub asocjacyjną) - równoważnie z krótką składnią nawiasów [...].",
-        tip: "Zarówno array('a', 'b'), jak i ['a', 'b'] tworzą identyczną tablicę w PHP.",
-        code: `$dni = array("Poniedziałek", "Wtorek", "Środa");\n$osoba = array("imie" => "Anna", "wiek" => 20);`,
-      },
-      function: {
-        summary: "Definiuje nazwany blok kodu wielokrotnego użytku, który może przyjmować parametry i zwracać wartość.",
-        tip: "Pomaga wydzielić powtarzalne obliczenia lub generowanie fragmentów HTML do osobnego bloku.",
-        code: `function brutto($netto, $vat = 0.23) {\n    return $netto * (1 + $vat);\n}`,
-      },
-      return: {
-        summary: "Zwraca wartość z funkcji do miejsca jej wywołania i natychmiast kończy działanie tej funkcji.",
-        tip: "Kod zapisany wewnątrz funkcji za instrukcją return nie zostanie wykonany.",
-        code: `function suma($a, $b) {\n    return $a + $b;\n}`,
-      },
-      unset: {
-        summary: "Usuwa wskazaną zmienną lub usuwa wybrany element z tablicy albo z tablicy $_SESSION.",
-        tip: "Przydatne np. do usunięcia jednego klucza sesji: unset($_SESSION['koszyk']).",
-        code: `unset($_SESSION["koszyk"]);\nunset($tablica[0]);`,
-      },
-      header: {
-        summary: "Wysyła surowy nagłówek HTTP - najczęściej używane do przekierowań (Location: ...).",
-        tip: "Wywołuj przed jakimkolwiek HTML; po przekierowaniu dodaj exit;.",
-        code: `header("Location: index.php");\nexit;`,
-      },
-      date: {
-        summary: "Formatuje bieżącą datę i czas według wzorca (np. Y - rok, m - miesiąc, d - dzień, H:i - godzina).",
-        tip: () => {
-          const now = new Date();
-          const pad = (n) => String(n).padStart(2, "0");
-          const ymd = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-          const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-          return `Na żywo teraz: date('Y-m-d H:i') zwraca '${ymd} ${hm}'. (Czas otworzenia przez ciebie tej karty)`;
+      php : {
+        mysqli_connect: {
+          summary: "Otwiera połączenie z serwerem bazy danych MySQL/MariaDB (host, użytkownik, hasło, nazwa bazy).",
+          tip: "Zapamiętaj kolejność argumentów: serwer, użytkownik, hasło, nazwa_bazy.",
+          code: `$conn = mysqli_connect("localhost", "root", "", "sklep");\nif (!$conn) {\n    exit("Błąd połączenia");\n}`,
         },
-        code: () => {
-          const now = new Date();
-          const pad = (n) => String(n).padStart(2, "0");
-          const dmy = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
-          const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-          return `echo "Dzisiaj jest: " . date("d.m.Y H:i");\n// Wynik teraz: Dzisiaj jest: ${dmy} ${hm}`;
+        mysqli_query: {
+          summary: "Wykonuje zapytanie SQL (SELECT, INSERT, UPDATE, DELETE) na aktywnym połączeniu z bazą.",
+          tip: "Pierwszym argumentem jest połączenie $conn, a drugim treść zapytania SQL.",
+          code: `$sql = "SELECT nazwa, cena FROM towary WHERE promocja = 1;";\n$result = mysqli_query($conn, $sql);`,
+        },
+        mysqli_fetch_array: {
+          summary: "Pobiera jeden wiersz wyniku zapytania jako tablicę asocjacyjną, numeryczną lub obie - zwykle w pętli while.",
+          tip: "W zadaniach egzaminacyjnych działa zamiennie z mysqli_fetch_assoc przy odwołaniu po nazwach kolumn.",
+          code: `while ($row = mysqli_fetch_array($result)) {\n    echo "<li>" . $row["nazwa"] . " - " . $row["cena"] . " zł</li>";\n}`,
+        },
+        mysqli_fetch_assoc: {
+          summary: "Pobiera kolejny wiersz wyniku zapytania jako tablicę asocjacyjną (kluczami są nazwy kolumn).",
+          tip: "Czytelniejsza alternatywa dla mysqli_fetch_array, gdy odwołujesz się przez $row['kolumna'].",
+          code: `while ($row = mysqli_fetch_assoc($result)) {\n    echo "<p>" . $row["imie"] . " " . $row["nazwisko"] . "</p>";\n}`,
+        },
+        mysqli_fetch_row: {
+          summary: "Pobiera jeden wiersz wyniku jako zwykłą tablicę indeksowaną liczbami od 0 ($row[0], $row[1], ...).",
+          tip: "Wygodne przy pojedynczych wynikach, np. SELECT COUNT(*) - odczyt przez $row[0].",
+          code: `$row = mysqli_fetch_row($result);\necho "Liczba rekordów: " . $row[0];`,
+        },
+        mysqli_close: {
+          summary: "Zamyka wcześniej otwarte połączenie z bazą danych MySQL na końcu skryptu.",
+          tip: "Klucze oceniania na egzaminie niemal zawsze sprawdzają wywołanie mysqli_close($conn).",
+          code: `mysqli_close($conn);`,
+        },
+        mysqli_num_rows: {
+          summary: "Zwraca liczbę wierszy zwróconych przez zapytanie SELECT.",
+          tip: "Przydatne do sprawdzenia, czy zapytanie zwróciło jakiekolwiek rekordy.",
+          code: `if (mysqli_num_rows($result) > 0) {\n    // wyświetl wyniki\n}`,
+        },
+        echo: {
+          summary: "Wypisuje tekst lub kod HTML bezpośrednio do generowanej strony internetowej.",
+          tip: "Konstrukcja językowa - nawiasy są opcjonalne (np. echo 'OK';).",
+          code: `echo "<h3>Witaj, " . $_POST["login"] . "!</h3>";`,
+        },
+        isset: {
+          summary: "Sprawdza, czy zmienna lub pole formularza istnieje i nie ma wartości null - kluczowe przed odczytem $_POST / $_GET.",
+          tip: "Zapobiega błędom 'Undefined array key' przed pierwszym wysłaniem formularza.",
+          code: `if (isset($_POST["wyslij"]) && !empty($_POST["nazwa"])) {\n    $nazwa = $_POST["nazwa"];\n}`,
+        },
+        empty: {
+          summary: "Sprawdza, czy zmienna lub pole formularza jest puste ('', 0, null, false lub nieustawione).",
+          tip: "Często używane jako !empty($_POST['pole']) do walidacji wypełnienia formularza.",
+          code: `if (!empty($_POST["email"])) {\n    // zapisz do bazy\n}`,
+        },
+        $_post: {
+          summary: "Superglobalna tablica asocjacyjna przechowująca dane wysłane formularzem z metodą method=\"post\".",
+          tip: "Klucze muszą dokładnie odpowiadać atrybutowi name=\"...\" pola w formularzu HTML.",
+          code: `<form method="post">\n  <input type="text" name="miasto">\n</form>\n<?php $miasto = $_POST["miasto"] ?? ""; ?>`,
+        },
+        $_get: {
+          summary: "Superglobalna tablica asocjacyjna przechowująca parametry przekazane w adresie URL lub formularzem GET.",
+          tip: "Przykład: strona.php?id=5 ustawia $_GET['id'] na wartość '5'.",
+          code: `if (isset($_GET["id"])) {\n    $id = (int)$_GET["id"];\n}`,
+        },
+        $_cookie: {
+          summary: "Superglobalna tablica asocjacyjna zawierająca pliki cookie przesłane przez przeglądarkę.",
+          tip: "Ciasteczko zapisane przez setcookie() jest widoczne w $_COOKIE przy kolejnym odświeżeniu.",
+          code: `if (isset($_COOKIE["wizyta"])) {\n    echo "Witamy ponownie!";\n}`,
+        },
+        setcookie: {
+          summary: "Wysyła plik cookie do przeglądarki (nazwa, wartość, czas wygaśnięcia w sekundach).",
+          tip: "Musi zostać wywołana przed wysłaniem jakiegokolwiek kodu HTML do przeglądarki.",
+          code: `setcookie("wizyta", "1", time() + 3600); // ważne 1 godzinę`,
+        },
+        foreach: {
+          summary: "Iteruje po wszystkich elementach lub parach klucz => wartość w tablicy.",
+          tip: "Wygodna pętla do generowania list lub opcji <option> z tablic PHP.",
+          code: `foreach ($produkty as $p) {\n    echo "<option>$p</option>";\n}`,
+        },
+        include: {
+          summary: "Dołącza i wykonuje inny plik PHP/HTML (np. nagłówek, stopkę lub konfigurację bazy) w bieżącym skrypcie.",
+          tip: "W razie braku pliku wyświetla ostrzeżenie (require zatrzymuje działanie skryptu).",
+          code: `include "polaczenie.php";`,
+        },
+        require: {
+          summary: "Dołącza wymagany plik PHP i zatrzymuje skrypt błędem krytycznym, jeśli pliku nie ma.",
+          tip: "Stosuj require lub require_once dla kluczowych plików połączenia z bazą.",
+          code: `require_once "config.php";`,
+        },
+        while: {
+          summary: "Powtarza blok kodu dopóki warunek jest prawdziwy - często używana do odczytu wierszy wyniku z bazy.",
+          tip: "Upewnij się, że warunek pętli w końcu stanie się fałszywy, aby uniknąć pętli nieskończonej.",
+          code: `while ($row = mysqli_fetch_assoc($result)) {\n    echo "<p>" . $row["nazwa"] . "</p>";\n}`,
+        },
+        if: {
+          summary: "Wykonuje blok kodu tylko wtedy, gdy podany warunek jest spełniony (prawdziwy).",
+          tip: "Używaj == do porównania wartości lub === do porównania z typem.",
+          code: `if ($wiek >= 18) {\n    echo "Pełnoletni";\n}`,
+        },
+        else: {
+          summary: "Określa alternatywny blok kodu, który wykona się, gdy wcześniejszy warunek if (lub elseif) jest fałszywy.",
+          tip: "Blok else nie ma własnego warunku - wykonuje się we wszystkich pozostałych przypadkach.",
+          code: `if ($punkty >= 50) {\n    echo "Zdane";\n} else {\n    echo "Niezdane";\n}`,
+        },
+        "else if": {
+          summary: "Sprawdza kolejny warunek, gdy poprzedni warunek if był fałszywy (zapisywane jako elseif lub else if).",
+          tip: "Warunki są sprawdzane od góry do dołu - wykona się pierwszy pasujący blok.",
+          code: `if ($ocena == 6) {\n    echo "Celujący";\n} else if ($ocena >= 3) {\n    echo "Pozytywny";\n} else {\n    echo "Niedostateczny";\n}`,
+        },
+        new: {
+          summary: "Tworzy nową instancję (obiekt) wskazanej klasy, wywołując konstruktor __construct(), jeśli istnieje.",
+          tip: "W stylu obiektowym mysqli: $db = new mysqli('localhost', 'root', '', 'baza'); otwiera połączenie.",
+          code: `$konto = new KontoBankowe("Jan Kowalski");`,
+        },
+        exit: {
+          summary: "Natychmiast kończy wykonywanie bieżącego skryptu (opcjonalnie wypisując komunikat).",
+          tip: "Synonim funkcji die(); często stosowany po header('Location: ...'), aby przerwać dalszy kod.",
+          code: `if (!$conn) {\n    exit("Błąd połączenia z bazą danych");\n}`,
+        },
+        $_session: {
+          summary: "Superglobalna tablica asocjacyjna przechowująca dane użytkownika między kolejnymi żądaniami na serwerze.",
+          tip: "Zawsze wywołaj session_start() na początku każdej strony korzystającej z $_SESSION.",
+          code: `session_start();\n$_SESSION["zalogowany"] = true;\n$_SESSION["login"] = $login;`,
+        },
+        for: {
+          summary: "Powtarza blok kodu określoną liczbę razy (inicjalizacja, warunek kontynuacji, krok).",
+          tip: "Klasyczny wzorzec egzaminacyjny: for ($i = 1; $i <= 10; $i++) np. do generowania tabel lub list.",
+          code: `for ($i = 1; $i <= 5; $i++) {\n    echo "<li>Element $i</li>";\n}`,
+        },
+        array: {
+          summary: "Tworzy tablicę (indeksowaną lub asocjacyjną) - równoważnie z krótką składnią nawiasów [...].",
+          tip: "Zarówno array('a', 'b'), jak i ['a', 'b'] tworzą identyczną tablicę w PHP.",
+          code: `$dni = array("Poniedziałek", "Wtorek", "Środa");\n$osoba = array("imie" => "Anna", "wiek" => 20);`,
+        },
+        function: {
+          summary: "Definiuje nazwany blok kodu wielokrotnego użytku, który może przyjmować parametry i zwracać wartość.",
+          tip: "Pomaga wydzielić powtarzalne obliczenia lub generowanie fragmentów HTML do osobnego bloku.",
+          code: `function brutto($netto, $vat = 0.23) {\n    return $netto * (1 + $vat);\n}`,
+        },
+        return: {
+          summary: "Zwraca wartość z funkcji do miejsca jej wywołania i natychmiast kończy działanie tej funkcji.",
+          tip: "Kod zapisany wewnątrz funkcji za instrukcją return nie zostanie wykonany.",
+          code: `function suma($a, $b) {\n    return $a + $b;\n}`,
+        },
+        unset: {
+          summary: "Usuwa wskazaną zmienną lub usuwa wybrany element z tablicy albo z tablicy $_SESSION.",
+          tip: "Przydatne np. do usunięcia jednego klucza sesji: unset($_SESSION['koszyk']).",
+          code: `unset($_SESSION["koszyk"]);\nunset($tablica[0]);`,
+        },
+        header: {
+          summary: "Wysyła surowy nagłówek HTTP - najczęściej używane do przekierowań (Location: ...).",
+          tip: "Wywołuj przed jakimkolwiek HTML; po przekierowaniu dodaj exit;.",
+          code: `header("Location: index.php");\nexit;`,
+        },
+        date: {
+          summary: "Formatuje bieżącą datę i czas według wzorca (np. Y - rok, m - miesiąc, d - dzień, H:i - godzina).",
+          tip: () => {
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            const ymd = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            return `Na żywo teraz: date('Y-m-d H:i') zwraca '${ymd} ${hm}'. (Czas otworzenia przez ciebie tej karty)`;
+          },
+          code: () => {
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            const dmy = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+            const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            return `echo "Dzisiaj jest: " . date("d.m.Y H:i");\n// Wynik teraz: Dzisiaj jest: ${dmy} ${hm}`;
+          },
+        },
+        round: {
+          summary: "Zaokrągla liczbę zmiennoprzecinkową do podanej liczby miejsc po przecinku.",
+          tip: "Często używane w zadaniach obliczających średnią lub cenę do 2 miejsc po przecinku.",
+          code: `$srednia = round($suma / $ilosc, 2);`,
+        },
+        strtotime: {
+          summary: "Zamienia tekstowy zapis daty lub przesunięcia czasu (np. '2026-11-28', '+7 days') na znacznik czasu Unix (sekundy).",
+          tip: "Połącz z date(), aby zmienić format daty z bazy: date('d.m.Y', strtotime($row['data'])).",
+          code: `$ts = strtotime($row["data_ur"]);\necho date("d.m.Y", $ts);`,
+        },
+        htmlspecialchars: {
+          summary: "Zamienia znaki specjalne HTML (<, >, &, \") na encje HTML, chroniąc stronę przed błędami składni i XSS.",
+          tip: "Warto owijać dane z formularza lub bazy przed ich wypisaniem przez echo.",
+          code: `echo "<p>" . htmlspecialchars($row["komentarz"]) . "</p>";`,
+        },
+        mysqli_prepare: {
+          summary: "Przygotowuje zapytanie SQL ze znakami zapytania (?) do bezpiecznego wykonania z parametrami.",
+          tip: "Następnym krokiem jest powiązanie parametrów przez mysqli_stmt_bind_param() i wykonanie mysqli_stmt_execute().",
+          code: `$stmt = mysqli_prepare($conn, "SELECT cena FROM towary WHERE id = ?;");`,
+        },
+        mysqli_stmt_bind_param: {
+          summary: "Przypisuje zmienne PHP do znaków zapytania (?) w przygotowanym zapytaniu (typy: 'i' int, 'd' float, 's' string).",
+          tip: "Liczba liter w typach (np. 'si') musi odpowiadać liczbie znaków ? w zapytaniu.",
+          code: `mysqli_stmt_bind_param($stmt, "si", $nazwa, $ilosc);`,
+        },
+        mysqli_stmt_execute: {
+          summary: "Wykonuje wcześniej przygotowane zapytanie SQL po związaniu jego parametrów.",
+          tip: "Dla zapytań SELECT wyniki pobierzesz dalej przez mysqli_stmt_bind_result() i mysqli_stmt_fetch().",
+          code: `mysqli_stmt_execute($stmt);`,
+        },
+        substr: {
+          summary: "Zwraca fragment tekstu (podciąg) zaczynający się od podanej pozycji i o określonej długości.",
+          tip: "Indeksowanie zaczyna się od 0; ujemny indeks liczy od końca napisu (np. substr($pesel, 0, 2)).",
+          code: `$rok = substr($row["pesel"], 0, 2);\necho "Rocznik: 19" . $rok;`,
+        },
+        mysqli_free_result: {
+          summary: "Zwalnia pamięć zajmowaną przez wynik zapytania SELECT po zakończeniu przetwarzania wierszy.",
+          tip: "Dobra praktyka przed kolejnym zapytaniem lub zamknięciem połączenia mysqli_close($conn).",
+          code: `mysqli_free_result($result);\nmysqli_close($conn);`,
+        },
+        sha1: {
+          summary: "Oblicza 40-znakowy skrót kryptograficzny SHA-1 podanego ciągu znaków.",
+          tip: "Spotykane w starszych zadaniach egzaminacyjnych z logowaniem; w nowych projektach stosuje się password_hash().",
+          code: `$hash = sha1($_POST["haslo"]);`,
+        },
+        trim: {
+          summary: "Usuwa białe znaki (spacje, tabulatory, znaki nowej linii) z początku i końca napisu.",
+          tip: "Przydatne przy czyszczeniu danych z formularza przed walidacją lub zapisem do bazy.",
+          code: `$login = trim($_POST["login"]);`,
+        },
+        time: {
+          summary: "Zwraca aktualny znacznik czasu Unix (liczbę sekund od 1 stycznia 1970 r.).",
+          tip: "Najczęściej używane z setcookie() do ustawienia czasu wygaśnięcia, np. time() + 3600.",
+          code: `setcookie("odwiedziny", "tak", time() + 86400);`,
+        },
+        mysqli_stmt_bind_result: {
+          summary: "Przypisuje zmienne PHP do kolumn zwracanych przez przygotowane zapytanie SELECT.",
+          tip: "Podaj tyle zmiennych, ile kolumn jest w SELECT - w dokładnie tej samej kolejności.",
+          code: `mysqli_stmt_bind_result($stmt, $nazwa, $cena);`,
+        },
+        mysqli_stmt_fetch: {
+          summary: "Pobiera kolejny wiersz z przygotowanego zapytania do zmiennych przypisanych przez mysqli_stmt_bind_result().",
+          tip: "Używane w pętli while (mysqli_stmt_fetch($stmt)) podobnie jak mysqli_fetch_assoc().",
+          code: `while (mysqli_stmt_fetch($stmt)) {\n    echo "$nazwa: $cena zł<br>";\n}`,
+        },
+        session_start: {
+          summary: "Uruchamia nową sesję PHP lub wznawia istniejącą, umożliwiając korzystanie z tablicy $_SESSION między podstronami.",
+          tip: "Musi znajdować się na samej górze pliku PHP przed wysłaniem jakiegokolwiek kodu HTML.",
+          code: `<?php\nsession_start();\n$_SESSION["zalogowany"] = true;\n?>`,
+        },
+        strtolower: {
+          summary: "Zamienia wszystkie litery w napisie na małe litery.",
+          tip: "Przydatne przy porównywaniu tekstów bez rozróżniania wielkości liter.",
+          code: `$kod = strtolower(trim($_POST["kod"]));`,
+        },
+        strtoupper: {
+          summary: "Zamienia wszystkie litery w napisie na wielkie litery.",
+          tip: "Często używane do ujednolicenia kodów, inicjałów lub nagłówków.",
+          code: `echo strtoupper($row["symbol"]);`,
+        },
+        urlencode: {
+          summary: "Koduje ciąg znaków tak, aby można go było bezpiecznie przekazać jako parametr w adresie URL.",
+          tip: "Zamienia spacje oraz znaki specjalne (&, =, ?) na bezpieczny zapis w linku <a href='...'>.",
+          code: `$link = "szczegoly.php?nazwa=" . urlencode($row["nazwa"]);`,
+        },
+        number_format: {
+          summary: "Formatuje liczbę z określoną liczbą miejsc po przecinku oraz separatorami dziesiętnymi i tysięcy.",
+          tip: "Użyj number_format($cena, 2, ',', ' '), aby uzyskać polski zapis kwoty, np. '1 250,50'.",
+          code: `echo number_format($row["cena"], 2, ",", " ") . " zł";`,
+        },
+        max: {
+          summary: "Zwraca największą wartość spośród podanych argumentów lub elementów tablicy.",
+          tip: "Działa zarówno dla listy argumentów max($a, $b), jak i dla całej tablicy max($tablica).",
+          code: `$najwyzsza = max($wyniki);`,
+        },
+        ceil: {
+          summary: "Zaokrągla liczbę w górę do najbliższej liczby całkowitej (np. ceil(4.1) -> 5).",
+          tip: "Klasyczne zastosowanie na egzaminie: obliczanie liczby stron lub potrzebnych opakowań.",
+          code: `$strony = ceil($wszystkie_rekordy / 10);`,
+        },
+        file_put_contents: {
+          summary: "Zapisuje tekst bezpośrednio do pliku jednym wywołaniem (tworzy plik lub dopisuje z flagą FILE_APPEND).",
+          tip: "Podaj FILE_APPEND jako 3. argument, jeśli chcesz dopisać linię zamiast nadpisywać cały plik.",
+          code: `file_put_contents("zamowienia.txt", $linia . PHP_EOL, FILE_APPEND);`,
+        },
+        hashpassword: {
+          summary: "Własna funkcja pomocnicza z zadania egzaminacyjnego (nie wbudowana w PHP), zwykle opakowująca password_hash() lub sha1().",
+          tip: "W standardowym PHP wbudowaną funkcją do hashowania haseł jest password_hash($haslo, PASSWORD_DEFAULT).",
+          code: `function hashPassword($haslo) {\n    return password_hash($haslo, PASSWORD_DEFAULT);\n}`,
         },
       },
-      round: {
-        summary: "Zaokrągla liczbę zmiennoprzecinkową do podanej liczby miejsc po przecinku.",
-        tip: "Często używane w zadaniach obliczających średnią lub cenę do 2 miejsc po przecinku.",
-        code: `$srednia = round($suma / $ilosc, 2);`,
-      },
-      strtotime: {
-        summary: "Zamienia tekstowy zapis daty lub przesunięcia czasu (np. '2026-11-28', '+7 days') na znacznik czasu Unix (sekundy).",
-        tip: "Połącz z date(), aby zmienić format daty z bazy: date('d.m.Y', strtotime($row['data'])).",
-        code: `$ts = strtotime($row["data_ur"]);\necho date("d.m.Y", $ts);`,
-      },
-      htmlspecialchars: {
-        summary: "Zamienia znaki specjalne HTML (<, >, &, \") na encje HTML, chroniąc stronę przed błędami składni i XSS.",
-        tip: "Warto owijać dane z formularza lub bazy przed ich wypisaniem przez echo.",
-        code: `echo "<p>" . htmlspecialchars($row["komentarz"]) . "</p>";`,
-      },
-      mysqli_prepare: {
-        summary: "Przygotowuje zapytanie SQL ze znakami zapytania (?) do bezpiecznego wykonania z parametrami.",
-        tip: "Następnym krokiem jest powiązanie parametrów przez mysqli_stmt_bind_param() i wykonanie mysqli_stmt_execute().",
-        code: `$stmt = mysqli_prepare($conn, "SELECT cena FROM towary WHERE id = ?;");`,
-      },
-      mysqli_stmt_bind_param: {
-        summary: "Przypisuje zmienne PHP do znaków zapytania (?) w przygotowanym zapytaniu (typy: 'i' int, 'd' float, 's' string).",
-        tip: "Liczba liter w typach (np. 'si') musi odpowiadać liczbie znaków ? w zapytaniu.",
-        code: `mysqli_stmt_bind_param($stmt, "si", $nazwa, $ilosc);`,
-      },
-      mysqli_stmt_execute: {
-        summary: "Wykonuje wcześniej przygotowane zapytanie SQL po związaniu jego parametrów.",
-        tip: "Dla zapytań SELECT wyniki pobierzesz dalej przez mysqli_stmt_bind_result() i mysqli_stmt_fetch().",
-        code: `mysqli_stmt_execute($stmt);`,
-      },
-      substr: {
-        summary: "Zwraca fragment tekstu (podciąg) zaczynający się od podanej pozycji i o określonej długości.",
-        tip: "Indeksowanie zaczyna się od 0; ujemny indeks liczy od końca napisu (np. substr($pesel, 0, 2)).",
-        code: `$rok = substr($row["pesel"], 0, 2);\necho "Rocznik: 19" . $rok;`,
-      },
-      mysqli_free_result: {
-        summary: "Zwalnia pamięć zajmowaną przez wynik zapytania SELECT po zakończeniu przetwarzania wierszy.",
-        tip: "Dobra praktyka przed kolejnym zapytaniem lub zamknięciem połączenia mysqli_close($conn).",
-        code: `mysqli_free_result($result);\nmysqli_close($conn);`,
-      },
-      sha1: {
-        summary: "Oblicza 40-znakowy skrót kryptograficzny SHA-1 podanego ciągu znaków.",
-        tip: "Spotykane w starszych zadaniach egzaminacyjnych z logowaniem; w nowych projektach stosuje się password_hash().",
-        code: `$hash = sha1($_POST["haslo"]);`,
-      },
-      trim: {
-        summary: "Usuwa białe znaki (spacje, tabulatory, znaki nowej linii) z początku i końca napisu.",
-        tip: "Przydatne przy czyszczeniu danych z formularza przed walidacją lub zapisem do bazy.",
-        code: `$login = trim($_POST["login"]);`,
-      },
-      time: {
-        summary: "Zwraca aktualny znacznik czasu Unix (liczbę sekund od 1 stycznia 1970 r.).",
-        tip: "Najczęściej używane z setcookie() do ustawienia czasu wygaśnięcia, np. time() + 3600.",
-        code: `setcookie("odwiedziny", "tak", time() + 86400);`,
-      },
-      mysqli_stmt_bind_result: {
-        summary: "Przypisuje zmienne PHP do kolumn zwracanych przez przygotowane zapytanie SELECT.",
-        tip: "Podaj tyle zmiennych, ile kolumn jest w SELECT - w dokładnie tej samej kolejności.",
-        code: `mysqli_stmt_bind_result($stmt, $nazwa, $cena);`,
-      },
-      mysqli_stmt_fetch: {
-        summary: "Pobiera kolejny wiersz z przygotowanego zapytania do zmiennych przypisanych przez mysqli_stmt_bind_result().",
-        tip: "Używane w pętli while (mysqli_stmt_fetch($stmt)) podobnie jak mysqli_fetch_assoc().",
-        code: `while (mysqli_stmt_fetch($stmt)) {\n    echo "$nazwa: $cena zł<br>";\n}`,
-      },
-      session_start: {
-        summary: "Uruchamia nową sesję PHP lub wznawia istniejącą, umożliwiając korzystanie z tablicy $_SESSION między podstronami.",
-        tip: "Musi znajdować się na samej górze pliku PHP przed wysłaniem jakiegokolwiek kodu HTML.",
-        code: `<?php\nsession_start();\n$_SESSION["zalogowany"] = true;\n?>`,
-      },
-      strtolower: {
-        summary: "Zamienia wszystkie litery w napisie na małe litery.",
-        tip: "Przydatne przy porównywaniu tekstów bez rozróżniania wielkości liter.",
-        code: `$kod = strtolower(trim($_POST["kod"]));`,
-      },
-      strtoupper: {
-        summary: "Zamienia wszystkie litery w napisie na wielkie litery.",
-        tip: "Często używane do ujednolicenia kodów, inicjałów lub nagłówków.",
-        code: `echo strtoupper($row["symbol"]);`,
-      },
-      urlencode: {
-        summary: "Koduje ciąg znaków tak, aby można go było bezpiecznie przekazać jako parametr w adresie URL.",
-        tip: "Zamienia spacje oraz znaki specjalne (&, =, ?) na bezpieczny zapis w linku <a href='...'>.",
-        code: `$link = "szczegoly.php?nazwa=" . urlencode($row["nazwa"]);`,
-      },
-      number_format: {
-        summary: "Formatuje liczbę z określoną liczbą miejsc po przecinku oraz separatorami dziesiętnymi i tysięcy.",
-        tip: "Użyj number_format($cena, 2, ',', ' '), aby uzyskać polski zapis kwoty, np. '1 250,50'.",
-        code: `echo number_format($row["cena"], 2, ",", " ") . " zł";`,
-      },
-      max: {
-        summary: "Zwraca największą wartość spośród podanych argumentów lub elementów tablicy.",
-        tip: "Działa zarówno dla listy argumentów max($a, $b), jak i dla całej tablicy max($tablica).",
-        code: `$najwyzsza = max($wyniki);`,
-      },
-      ceil: {
-        summary: "Zaokrągla liczbę w górę do najbliższej liczby całkowitej (np. ceil(4.1) -> 5).",
-        tip: "Klasyczne zastosowanie na egzaminie: obliczanie liczby stron lub potrzebnych opakowań.",
-        code: `$strony = ceil($wszystkie_rekordy / 10);`,
-      },
-      file_put_contents: {
-        summary: "Zapisuje tekst bezpośrednio do pliku jednym wywołaniem (tworzy plik lub dopisuje z flagą FILE_APPEND).",
-        tip: "Podaj FILE_APPEND jako 3. argument, jeśli chcesz dopisać linię zamiast nadpisywać cały plik.",
-        code: `file_put_contents("zamowienia.txt", $linia . PHP_EOL, FILE_APPEND);`,
-      },
-      hashpassword: {
-        summary: "Własna funkcja pomocnicza z zadania egzaminacyjnego (nie wbudowana w PHP), zwykle opakowująca password_hash() lub sha1().",
-        tip: "W standardowym PHP wbudowaną funkcją do hashowania haseł jest password_hash($haslo, PASSWORD_DEFAULT).",
-        code: `function hashPassword($haslo) {\n    return password_hash($haslo, PASSWORD_DEFAULT);\n}`,
-      },
+    
+      javascript: {
+        "document.getElementById": {
+          summary: "Zwraca pierwszy element w dokumencie HTML o podanym unikalnym identyfikatorze (id) lub wartość null, jeśli taki element nie istnieje.",
+          tip: "Upewnij się, że atrybut id na stronie jest unikalny i że skrypt wykonuje się po załadowaniu drzewa DOM (np. z atrybutem defer lub na końcu body).",
+          code: `const naglowek = document.getElementById("tytul-strony");\nnaglowek.textContent = "Nowy tytuł";`,
+        },
+        let: {
+          summary: "Deklaruje zmienną o zasięgu blokowym, której wartość można w trakcie działania programu ponownie przypisać.",
+          tip: "Preferuj let zamiast przestarzałego var, aby uniknąć wycieków zmiennych poza blok (np. pętle for czy instrukcje if).",
+          code: `let licznik = 0;\nlicznik += 1;\nconsole.log(licznik);`,
+        },
+        const: {
+          summary: "Deklaruje stałą o zasięgu blokowym, której identyfikatora nie można ponownie przypisać po zainicjalizowaniu.",
+          tip: "W przypadku obiektów i tablic const blokuje zmianę referencji, ale nadal możesz modyfikować ich właściwości lub elementy.",
+          code: `const stawkaVat = 0.23;\nconst cenaBrutto = 100 * (1 + stawkaVat);`,
+        },
+        function: {
+          summary: "Definiuje blok wielokrotnego użytku realizujący określone zadanie, który może przyjmować parametry i zwracać wartość (return).",
+          tip: "Deklaracja function podlega hoistingowi, dzięki czemu możesz wywołać funkcję w kodzie wyżej niż miejsce jej zapisania.",
+          code: `function obliczPoleProstokata(a, b) {\n  return a * b;\n}\n\nconsole.log(obliczPoleProstokata(4, 5));`,
+        },
+        if: {
+          summary: "Wykonuje blok kodu tylko wtedy, gdy podany warunek logiczny jest prawdziwy (true).",
+          tip: "Używaj ściślejszego porównania === zamiast ==, aby uniknąć nieoczekiwanej konwersji typów.",
+          code: `if (punkty >= 50) {\n  console.log("Zdane");\n}`,
+        },
+        else: {
+          summary: "Określa alternatywny blok kodu wykonywany, gdy warunek w instrukcji if (lub else if) jest fałszywy.",
+          tip: "Instrukcja else zawsze musi występować po bloku if lub else if.",
+          code: `if (wiek >= 18) {\n  console.log("Pełnoletni");\n} else {\n  console.log("Niepełnoletni");\n}`,
+        },
+        var: {
+          summary: "Deklaruje zmienną o zasięgu funkcyjnym (lub globalnym), z możliwością reinicjalizacji i hoistingiem.",
+          tip: "W nowoczesnym kodzie JS preferuj let oraz const, ponieważ mają zasięg blokowy i są bezpieczniejsze.",
+          code: `var nazwa = "Sklep";\nvar nazwa = "Warsztat";\nconsole.log(nazwa);`,
+        },
+        "document.querySelector": {
+          summary: "Zwraca pierwszy element w dokumencie pasujący do podanego selektora CSS (lub null, gdy brak dopasowania).",
+          tip: "Przed użyciem właściwości elementu sprawdź, czy nie zwrócił null, aby uniknąć błędu.",
+          code: `const przycisk = document.querySelector("#zapiszBtn");\nprzycisk.textContent = "Gotowe";`,
+        },
+        "document.createElement": {
+          summary: "Tworzy nowy element HTML o podanej nazwie znacznika w pamięci (nie dodaje go jeszcze do strony).",
+          tip: "Po utworzeniu elementu skonfiguruj jego treść lub klasy i dołącz go np. przez appendChild().",
+          code: `const wiersz = document.createElement("li");\nwiersz.textContent = "Nowy element";\ndocument.body.appendChild(wiersz);`,
+        },
+        appendChild: {
+          summary: "Dodaje wskazany węzeł (np. element HTML) jako ostatnie dziecko wskazanego węzła rodzica.",
+          tip: "Przekazany węzeł jest przenoszony, jeśli już istnieje w drzewie DOM - nie jest klonowany.",
+          code: `const lista = document.querySelector("#lista");\nconst item = document.createElement("li");\nlista.appendChild(item);`,
+        },
+        alert: {
+          summary: "Wyświetla proste okno dialogowe z komunikatem i przyciskiem OK, blokując dalsze działanie skryptu do zamknięcia.",
+          tip: "Stosuj głównie do szybkich testów lub prostych komunikatów; w aplikacjach lepiej używać własnych modali.",
+          code: `alert("Dane zostały zapisane.");`,
+        },
+        "document.querySelectorAll": {
+          summary: "Zwraca statyczną kolekcję NodeList zawierającą wszystkie elementy pasujące do selektora CSS.",
+          tip: "NodeList obsługuje metodę .forEach(), ale w razie potrzeby możesz zamienić ją na tablicę przez Array.from().",
+          code: `const pola = document.querySelectorAll(".pole-formularza");\nconsole.log(pola.length);`,
+        },
+        parseInt: {
+          summary: "Analizuje ciąg znaków i zwraca liczbę całkowitą w podanym systemie liczbowym (np. dziesiętnym).",
+          tip: "Zawsze podawaj drugi argument (radix), np. 10, aby uniknąć błędów interpretacji systemów liczbowych.",
+          code: `const liczba = parseInt("42px", 10);\nconsole.log(liczba); // 42`,
+        },
+        return: {
+          summary: "Kończy wykonywanie funkcji i opcjonalnie zwraca wartość do miejsca, w którym funkcja została wywołana.",
+          tip: "Wszystko napisane po instrukcji return wewnątrz tego samego bloku funkcji nie zostanie wykonane.",
+          code: `function suma(a, b) {\n  return a + b;\n}\nconsole.log(suma(3, 4));`,
+        },
+        addEventListener: {
+          summary: "Rejestruje funkcję nasłuchującą wskazanego zdarzenia (np. 'click', 'submit', 'input') na elemencie.",
+          tip: "Ułatwia dodawanie wielu niezależnych odbiorników tego samego zdarzenia bez nadpisywania wcześniejszych.",
+          code: `const btn = document.querySelector("#btn");\nbtn.addEventListener("click", () => {\n  console.log("Kliknięto przycisk");\n});`,
+        },
+        isNaN: {
+          summary: "Sprawdza, czy podana wartość po próbie konwersji na liczbę jest wartością NaN (Not-a-Number).",
+          tip: "Globalne isNaN() wymusza konwersję typu; często bardziej przewidywalne jest Number.isNaN().",
+          code: `console.log(isNaN("abc")); // true\nconsole.log(isNaN("123")); // false`,
+        },
+        Number: {
+          summary: "Konwertuje przekazaną wartość na typ liczbowy (lub zwraca obiekt Number przy wywołaniu z new).",
+          tip: "Pusty ciąg '' lub spacje Number() zamienia na 0, natomiast niepoprawny tekst daje NaN.",
+          code: `const cena = Number("19.99");\nconsole.log(cena + 1); // 20.99`,
+        },
+        parseFloat: {
+          summary: "Analizuje ciąg znaków i zwraca liczbę zmiennoprzecinkową (z ułamkiem dziesiętnym).",
+          tip: "Rozpoznaje kropkę jako separator dziesiętny i zatrzymuje się na pierwszym znaku niepasującym do liczby.",
+          code: `const wartosc = parseFloat("12.5rem");\nconsole.log(wartosc); // 12.5`,
+        },
+        for: {
+          summary: "Tworzy pętlę wykonującą blok kodu określoną liczbę razy na podstawie inicjalizacji, warunku i kroku.",
+          tip: "Kontroluj warunek stopu, aby nie utworzyć pętli nieskończonej.",
+          code: `for (let i = 0; i < 5; i++) {\n  console.log(i);\n}`,
+        },
+        true: {
+          summary: "Wartość logiczna (boolean) oznaczająca prawdę w wyrażeniach i warunkach.",
+          tip: "Wiele wartości w JS (np. niepuste napisy, liczby różne od 0, obiekty) jest traktowanych jako truthy.",
+          code: `const aktywny = true;\nif (aktywny) {\n  console.log("Konto aktywne");\n}`,
+        },
+        forEach: {
+          summary: "Wywołuje podaną funkcję zwrotną (callback) dla każdego elementu tablicy lub kolekcji w kolejności indeksów.",
+          tip: "Metoda forEach nie zwraca nowej tablicy (zwraca undefined) i nie obsługuje instrukcji break.",
+          code: `const kolory = ["czerwony", "zielony", "niebieski"];\nkolory.forEach((kolor) => console.log(kolor));`,
+        },
+        prompt: {
+          summary: "Wyświetla okno dialogowe z polem tekstowym, w którym użytkownik może wpisać wartość (lub kliknąć Anuluj -> null).",
+          tip: "Zwracana wartość (poza null) jest zawsze typu string - w razie potrzeby zamień ją na liczbę.",
+          code: `const imie = prompt("Podaj swoje imię:");\nconsole.log("Cześć", imie);`,
+        },
+        add: {
+          summary: "Dodaje jedną lub więcej klas CSS do listy klas elementu (element.classList.add).",
+          tip: "Jeśli klasa już istnieje na elemencie, metoda add bezpiecznie ją ignoruje bez duplikowania.",
+          code: `const box = document.querySelector("#box");\nbox.classList.add("aktywny", "podswietlony");`,
+        },
+        indexOf: {
+          summary: "Zwraca pierwszy indeks, pod którym występuje szukany element w tablicy lub podciąg w napisie, albo -1 gdy brak.",
+          tip: "Sprawdzaj wynik porównując go do -1 (np. wynik !== -1), a nie po wartości logicznej indeksu 0.",
+          code: `const tekst = "programowanie";\nconsole.log(tekst.indexOf("gram")); // 3`,
+        },
+        toUpperCase: {
+          summary: "Zwraca nowy ciąg znaków z wszystkimi literami zamienionymi na wielkie.",
+          tip: "Metoda nie modyfikuje oryginalnego napisu, ponieważ ciągi znaków w JS są niemutowalne.",
+          code: `const kod = "inf03".toUpperCase();\nconsole.log(kod); // "INF03"`,
+        },
+        czas: {
+          summary: "Nazwa własnej zmiennej lub funkcji użytkownika (np. przechowującej czas lub zegar) - nie jest wbudowaną funkcją JS.",
+          tip: "Upewnij się, że zmienna 'czas' została zadeklarowana i zainicjalizowana przed jej użyciem.",
+          code: `let czas = new Date().toLocaleTimeString();\nconsole.log(czas);`,
+        },
+        "Math.floor": {
+          summary: "Zaokrągla liczbę w dół do najbliższej liczby całkowitej (w stronę minus nieskończoności).",
+          tip: "Dla liczb ujemnych Math.floor(-2.3) daje -3, co różni się od obcięcia części ułamkowej.",
+          code: `console.log(Math.floor(4.9)); // 4\nconsole.log(Math.floor(-2.1)); // -3`,
+        },
+        toLowerCase: {
+          summary: "Zwraca nowy ciąg znaków z wszystkimi literami zamienionymi na małe.",
+          tip: "Przydatne przy normalizacji danych wejściowych, np. adresów e-mail lub wyszukiwania bez uwzględniania wielkości liter.",
+          code: `const email = "USER@EXAMPLE.COM".toLowerCase();\nconsole.log(email); // "user@example.com"`,
+        },
+        trim: {
+          summary: "Usuwa białe znaki (spacje, tabulatory, znaki nowej linii) z początku i końca ciągu znaków.",
+          tip: "Używaj trim() przed walidacją pól formularza, aby użytkownik nie wysłał samych spacji.",
+          code: `const login = "  admin  ".trim();\nconsole.log(login); // "admin"`,
+        },
+        while: {
+          summary: "Powtarza blok kodu dopóki określony warunek logiczny pozostaje prawdziwy.",
+          tip: "Zadbaj o aktualizację zmiennej warunkowej wewnątrz pętli, aby uniknąć zawieszenia przeglądarki.",
+          code: `let licznik = 3;\nwhile (licznik > 0) {\n  console.log(licznik);\n  licznik--;\n}`,
+        },
+        "console.log": {
+          summary: "Wypisuje przekazane komunikaty, wartości lub obiekty w konsoli narzędzi deweloperskich przeglądarki.",
+          tip: "Możesz przekazać kilka argumentów oddzielonych przecinkiem, aby wygodnie opisać wypisywaną wartość.",
+          code: `const wynik = 15;\nconsole.log("Obliczony wynik:", wynik);`,
+        },
+        includes: {
+          summary: "Sprawdza, czy tablica zawiera dany element lub czy ciąg znaków zawiera podany podciąg, zwracając true lub false.",
+          tip: "Wyszukiwanie w napisach za pomocą includes() rozróżnia wielkość liter.",
+          code: `const role = ["admin", "moderator"];\nconsole.log(role.includes("admin")); // true`,
+        },
+        match: {
+          summary: "Dopasowuje ciąg znaków do wyrażenia regularnego (RegExp) i zwraca tablicę dopasowań lub null.",
+          tip: "Zwracany wynik zależy od użycia flagi globalnej 'g' we wyrażeniu regularnym.",
+          code: `const dopasowanie = "Zamówienie #104".match(/\\d+/);\nconsole.log(dopasowanie[0]); // "104"`,
+        },
+        "Math.abs": {
+          summary: "Zwraca wartość bezwzględną liczby (zamienia liczby ujemne na dodatnie).",
+          tip: "Przydatne m.in. przy obliczaniu różnicy między dwiema wartościami lub odległości.",
+          code: `console.log(Math.abs(-12)); // 12\nconsole.log(Math.abs(7)); // 7`,
+        },
+        "Math.ceil": {
+          summary: "Zaokrągla liczbę w górę do najbliższej liczby całkowitej (w stronę plus nieskończoności).",
+          tip: "Świetnie sprawdza się np. przy wyliczaniu liczby stron przy podziale elementów na strony.",
+          code: `const strony = Math.ceil(23 / 10);\nconsole.log(strony); // 3`,
+        },
+        "Math.max": {
+          summary: "Zwraca największą spośród liczb przekazanych jako argumenty (lub -Infinity, gdy nie podano argumentów).",
+          tip: "Aby znaleźć maksimum w tablicy, rozwiń ją operatorem spread: Math.max(...tablica).",
+          code: `const liczby = [10, 45, 22];\nconsole.log(Math.max(...liczby)); // 45`,
+        },
+        querySelectorAll: {
+          summary: "Zwraca wszystkie elementy wewnątrz wskazanego kontenera (lub dokumentu) pasujące do selektora CSS.",
+          tip: "Wywołanie na konkretnym elemencie (np. kontener.querySelectorAll('p')) zawęża przeszukiwanie tylko do jego wnętrza.",
+          code: `const karta = document.querySelector(".karta");\nconst paragrafy = karta.querySelectorAll("p");`,
+        },
+        replaceChildren: {
+          summary: "Zastępuje wszystkie aktualne dzieci węzła nowymi węzłami lub ciągami tekstowymi (bez argumentów czyści zawartość).",
+          tip: "To szybki i czytelny sposób na wyczyszczenie lub przebudowanie listy elementów w DOM.",
+          code: `const lista = document.querySelector("#lista");\nlista.replaceChildren(); // czyści wszystkie elementy dzieci`,
+        },
+        String: {
+          summary: "Konwertuje wartość na ciąg znaków (lub tworzy obiekt String przy użyciu słowa kluczowego new).",
+          tip: "Wygodna do zamiany liczb lub wartości logicznych na tekst przed użyciem metod stringowych.",
+          code: `const tekstLiczby = String(2026);\nconsole.log(typeof tekstLiczby); // "string"`,
+        },
+        "window.addEventListener": {
+          summary: "Dodaje nasłuchiwacz zdarzeń na poziomie całego okna przeglądarki (np. 'load', 'resize', 'scroll').",
+          tip: "Używaj np. 'DOMContentLoaded' lub 'load', gdy kod ma zareagować na gotowość strony.",
+          code: `window.addEventListener("resize", () => {\n  console.log("Szerokość okna:", window.innerWidth);\n});`,
+        },
+        append: {
+          summary: "Wstawia jeden lub więcej węzłów lub ciągów tekstowych za ostatnim dzieckiem wskazanego elementu.",
+          tip: "W odróżnieniu od appendChild(), append() przyjmuje wiele argumentów naraz oraz zwykłe napisy.",
+          code: `const kontener = document.querySelector("#box");\nkontener.append("Tekst: ", document.createElement("span"));`,
+        },
+        "Array.from": {
+          summary: "Tworzy nową tablicę z obiektu iterowalnego lub tablicopodobnego (np. NodeList, Set, napisu).",
+          tip: "Drugi argument pozwala od razu przekształcić każdy element, podobnie jak metoda .map().",
+          code: `const linki = Array.from(document.querySelectorAll("a"));\nconsole.log(linki.length);`,
+        },
+        closest: {
+          summary: "Przechodzi w górę drzewa DOM (od bieżącego elementu przez przodków) i zwraca najbliższy element zgodny z selektorem CSS.",
+          tip: "Bardzo przydatne przy delegowaniu zdarzeń, np. aby znaleźć przycisk lub kartę nadrzędną klikniętego elementu.",
+          code: `const przycisk = document.querySelector(".wewnatrz");\nconst karta = przycisk.closest(".karta");`,
+        },
+        createObjectURL: {
+          summary: "Tworzy tymczasowy adres URL (blob:...) wskazujący na obiekt File, Blob lub MediaSource w pamięci przeglądarki.",
+          tip: "Po zakończeniu korzystania z URL zwolnij pamięć wywołując URL.revokeObjectURL(url).",
+          code: `const blob = new Blob(["Przykładowa treść"], { type: "text/plain" });\nconst url = URL.createObjectURL(blob);\nconsole.log(url);`,
+        },
+        Date: {
+          summary: "Tworzy obiekt reprezentujący datę i czas (bieżący lub wskazany argumentami albo napisem).",
+          tip: "Pamiętaj, że w konstruktorze Date(rok, miesiac, dzien) miesiące są indeksowane od 0 (0 = styczeń).",
+          code: `const teraz = new Date();\nconsole.log(teraz.toISOString());`,
+        },
+        "document.currentScript.parentElement.appendChild": {
+          summary: "Dodaje nowy węzeł wewnątrz elementu nadrzędnego bezpośrednio dla aktualnie wykonywanego tagu <script>.",
+          tip: "Działa tylko w klasycznych skryptach ładowanych synchronicznie (nie w modułach ES).",
+          code: `const badge = document.createElement("span");\nbadge.textContent = "Wstawione obok skryptu";\ndocument.currentScript.parentElement.appendChild(badge);`,
+        },
+        "document.write": {
+          summary: "Zapisuje bezpośrednio ciąg znaków do strumienia dokumentu HTML podczas jego ładowania.",
+          tip: "Wywołanie document.write() po załadowaniu strony nadpisuje cały dokument - unikaj go w nowoczesnym kodzie.",
+          code: `document.write("<p>Tekst wygenerowany podczas ładowania strony</p>");`,
+        },
+        false: {
+          summary: "Wartość logiczna (boolean) oznaczająca fałsz w wyrażeniach warunkowych i zmiennych logicznych.",
+          tip: "Wartościami falsy w JS są m.in.: false, 0, -0, 0n, '', null, undefined oraz NaN.",
+          code: `const czyZalogowany = false;\nif (!czyZalogowany) {\n  console.log("Zaloguj się");\n}`,
+        },
+        focus: {
+          summary: "Ustawia fokus klawiatury na wskazanym elemencie (np. polu input lub przycisku).",
+          tip: "Użyj tego po walidacji formularza, aby od razu skierować kursor na błędne pole.",
+          code: `const poleEmail = document.querySelector("#email");\npoleEmail.focus();`,
+        },
+        getAttribute: {
+          summary: "Zwraca wartość wskazanego atrybutu HTML elementu jako string (lub null, jeśli atrybut nie istnieje).",
+          tip: "Do odczytu atrybutów data-* możesz użyć getAttribute('data-id') lub wygodnego dataset.id.",
+          code: `const link = document.querySelector("a");\nconst adres = link.getAttribute("href");\nconsole.log(adres);`,
+        },
+        getDate: {
+          summary: "Zwraca dzień miesiąca (od 1 do 31) dla podanej daty w lokalnej strefie czasowej.",
+          tip: "Nie myl getDate() (dzień miesiąca) z getDay() (dzień tygodnia od 0 do 6).",
+          code: `const data = new Date("2026-12-02");\nconsole.log(data.getDate()); // 2`,
+        },
+        getFullYear: {
+          summary: "Zwraca czterocyfrowy rok (np. 2026) dla podanej daty w lokalnej strefie czasowej.",
+          tip: "Zawsze preferuj getFullYear() zamiast przestarzałej metody getYear().",
+          code: `const rok = new Date().getFullYear();\nconsole.log("Aktualny rok:", rok);`,
+        },
+        getMonth: {
+          summary: "Zwraca numer miesiąca w zakresie od 0 (styczeń) do 11 (grudzień) dla podanej daty.",
+          tip: "Przy wyświetlaniu numeru miesiąca człowiekowi pamiętaj o dodaniu 1 (miesiac + 1).",
+          code: `const data = new Date("2026-12-02");\nconsole.log(data.getMonth() + 1); // 12`,
+        },
+        "localStorage.getItem": {
+          summary: "Odczytuje wartość zapisaną pod wskazanym kluczem w magazynie localStorage (lub zwraca null, gdy brak klucza).",
+          tip: "Jeśli zapisujesz obiekty lub tablice jako JSON, parsuj wynik przez JSON.parse() po sprawdzeniu czy nie jest null.",
+          code: `const motyw = localStorage.getItem("motyw");\nconsole.log(motyw);`,
+        },
+        "localStorage.setItem": {
+          summary: "Zapisuje parę klucz–wartość w magazynie localStorage przeglądarki (dane utrzymują się po zamknięciu karty).",
+          tip: "localStorage przechowuje wyłącznie ciągi znaków - obiekty należy wcześniej zamienić przez JSON.stringify().",
+          code: `localStorage.setItem("motyw", "ciemny");\nlocalStorage.setItem("ustawienia", JSON.stringify({ dzwiek: true }));`,
+        },
+        "Math.min": {
+          summary: "Zwraca najmniejszą spośród liczb przekazanych jako argumenty (lub Infinity, gdy brak argumentów).",
+          tip: "Świetnie sprawdza się do ograniczania wartości od góry, np. Math.min(wartosc, maxWartosc).",
+          code: `console.log(Math.min(15, 4, 28)); // 4`,
+        },
+        "Math.pow": {
+          summary: "Zwraca wartość podstawa podniesioną do potęgi wykładnik (Math.pow(podstawa, wykladnik)).",
+          tip: "W nowoczesnym JS równoważnym i krótszym zapisem jest operator potęgowania ** (np. 2 ** 3).",
+          code: `console.log(Math.pow(2, 5)); // 32`,
+        },
+        "Math.random": {
+          summary: "Zwraca pseudolosową liczbę zmiennoprzecinkową z przedziału [0, 1) (od 0 włącznie do wartości mniejszej niż 1).",
+          tip: "Aby uzyskać losową liczbę całkowitą z zakresu [min, max], połącz Math.random() z Math.floor().",
+          code: `const losowa = Math.floor(Math.random() * 10) + 1;\nconsole.log(losowa); // liczba 1..10`,
+        },
+        "Math.round": {
+          summary: "Zaokrągla liczbę do najbliższej liczby całkowitej (część ułamkowa >= 0.5 zaokrągla w górę).",
+          tip: "Dla liczb ujemnych np. -2.5 zaokrągla w stronę +Infinity, czyli do -2.",
+          code: `console.log(Math.round(4.6)); // 5\nconsole.log(Math.round(4.4)); // 4`,
+        },
+        new: {
+          summary: "Tworzy nową instancję obiektu na podstawie funkcji konstruktora lub klasy.",
+          tip: "Wywołanie konstruktora wbudowanego typu Date lub Array bez new zachowuje się inaczej niż z new.",
+          code: `const lista = new Array("A", "B");\nconst data = new Date();\nconsole.log(lista.length, data);`,
+        },
+        null: {
+          summary: "Prymitywna wartość oznaczająca celowy brak wartości lub brak obiektu.",
+          tip: "Sprawdzaj null ściśle (wartosc === null), a typeof null w JS historycznie zwraca 'object'.",
+          code: `let wybranyElement = null;\nconsole.log(wybranyElement === null); // true`,
+        },
+        "Object.keys": {
+          summary: "Zwraca tablicę nazw własnych, wyliczalnych (enumerable) właściwości wskazanego obiektu.",
+          tip: "Zwrócone klucze są w postaci ciągów znaków w kolejności odpowiadającej iteracji po obiekcie.",
+          code: `const osoba = { imie: "Jan", wiek: 25 };\nconsole.log(Object.keys(osoba)); // ["imie", "wiek"]`,
+        },
+        preventDefault: {
+          summary: "Anuluje domyślną akcję przeglądarki związaną ze zdarzeniem (np. przeładowanie strony po wysłaniu formularza).",
+          tip: "Używaj np. przy obsłudze formularza przez JS, aby samodzielnie zwalidować i wysłać dane.",
+          code: `const form = document.querySelector("form");\nform.addEventListener("submit", (e) => {\n  e.preventDefault();\n  console.log("Formularz przechwycony bez przeładowania");\n});`,
+        },
+        querySelector: {
+          summary: "Zwraca pierwszy element wewnątrz wskazanego elementu lub dokumentu pasujący do selektora CSS.",
+          tip: "Jeśli szukasz wielu elementów, użyj querySelectorAll() zamiast querySelector().",
+          code: `const formularz = document.querySelector("#formularz");\nconst input = formularz.querySelector("input[type='text']");`,
+        },
+        revokeObjectURL: {
+          summary: "Zwalnia tymczasowy adres URL utworzony wcześniej metodą URL.createObjectURL(), uwalniając pamięć.",
+          tip: "Wywołaj po zakończeniu pobierania lub wyświetlenia pliku, szczególnie w aplikacjach tworzących wiele obiektów Blob.",
+          code: `const blob = new Blob(["dane"]);\nconst url = URL.createObjectURL(blob);\nURL.revokeObjectURL(url);`,
+        },
+        setAttribute: {
+          summary: "Ustawia wartość wskazanego atrybutu na elemencie HTML (jeśli atrybut istnieje, nadpisuje jego wartość).",
+          tip: "Dla standardowych właściwości takich jak disabled czy value często wygodniejsze jest bezpośrednie ustawienie właściwości DOM.",
+          code: `const btn = document.querySelector("#wyslij");\nbtn.setAttribute("disabled", "true");`,
+        },
+        split: {
+          summary: "Dzieli ciąg znaków na tablicę podciągów na podstawie podanego separatora (napisu lub wyrażenia regularnego).",
+          tip: "Podanie pustego ciągu '' jako separatora podzieli napis na tablicę pojedynczych znaków.",
+          code: `const tagi = "html,css,js".split(",");\nconsole.log(tagi); // ["html", "css", "js"]`,
+        },
+        substring: {
+          summary: "Zwraca fragment ciągu znaków pomiędzy podanym indeksem początkowym a końcowym (bez znaku na indeksie końcowym).",
+          tip: "Jeśli indeks początkowy jest większy od końcowego, substring() zamienia je miejscami.",
+          code: `const napis = "JavaScript";\nconsole.log(napis.substring(0, 4)); // "Java"`,
+        },
+      }
     };
 
     const phpRefState = {
@@ -3611,6 +4053,31 @@
             }
             codeEl.classList.add("hljs");
           } else if (typeof window.hljs.highlightElement === "function") {
+            window.hljs.highlightElement(codeEl);
+          }
+        } catch (_) {
+          codeEl.textContent = snippet;
+        }
+      }
+    }
+
+    function highlightJsCodeElement(codeEl, rawSnippet) {
+      if (!codeEl) return;
+      const snippet = String(rawSnippet ?? "");
+      codeEl.textContent = snippet;
+      codeEl.removeAttribute("data-highlighted");
+
+      if (typeof window !== "undefined" && window.hljs) {
+        try {
+          if (typeof window.hljs.highlight === "function") {
+            const res = window.hljs.highlight(snippet, {
+              language: "javascript",
+              ignoreIllegals: true,
+            });
+            codeEl.innerHTML = res.value;
+            codeEl.classList.add("hljs");
+          } else if (typeof window.hljs.highlightElement === "function") {
+            codeEl.classList.add("language-javascript");
             window.hljs.highlightElement(codeEl);
           }
         } catch (_) {
@@ -3704,12 +4171,12 @@
       const lower = clean.toLowerCase();
       const shortLower = lower.split("\\").pop();
 
-      // 1. Explicit override table
+      // Explicit override table
       if (PHP_MANUAL_SLUGS[shortLower]) {
         return `https://www.php.net/manual/en/${PHP_MANUAL_SLUGS[shortLower]}.php`;
       }
 
-      // 2. Class::method or Class->method notation (e.g., mysqli_result::fetch_array -> mysqli-result.fetch-array.php)
+      // Class::method or Class->method notation (e.g., mysqli_result::fetch_array -> mysqli-result.fetch-array.php)
       const memberMatch = shortLower.match(/^([a-z0-9_]+)(?:::|->)([a-z0-9_]+)$/);
       if (memberMatch) {
         const clsSlug = memberMatch[1].replace(/_/g, "-");
@@ -3717,12 +4184,12 @@
         return `https://www.php.net/manual/en/${clsSlug}.${methodSlug}.php`;
       }
 
-      // 3. Superglobals ($_)
+      // Superglobals ($_)
       if (shortLower.startsWith("$_")) {
         return `https://www.php.net/manual/en/reserved.variables.${encodeURIComponent(shortLower.slice(2))}.php`;
       }
 
-      // 4. Standard procedural functions use `function.<hyphenated-name>.php`
+      // Standard procedural functions use `function.<hyphenated-name>.php`
       const hyphenated = shortLower.replace(/_/g, "-");
       if (mode !== "keywords") {
         return `https://www.php.net/manual/en/function.${encodeURIComponent(hyphenated)}.php`;
@@ -3731,11 +4198,144 @@
       return `https://www.php.net/manual/en/${encodeURIComponent(hyphenated)}.php`;
     }
 
-    function getPhpDocEntry(name, mode = "functions") {
+    const JS_MDN_PATHS = {
+      // Control flow & keywords
+      if: "en-US/docs/Web/JavaScript/Reference/Statements/if...else",
+      else: "en-US/docs/Web/JavaScript/Reference/Statements/if...else",
+      for: "en-US/docs/Web/JavaScript/Reference/Statements/for",
+      while: "en-US/docs/Web/JavaScript/Reference/Statements/while",
+      return: "en-US/docs/Web/JavaScript/Reference/Statements/return",
+      var: "en-US/docs/Web/JavaScript/Reference/Statements/var",
+      let: "en-US/docs/Web/JavaScript/Reference/Statements/let",
+      const: "en-US/docs/Web/JavaScript/Reference/Statements/const",
+      function: "en-US/docs/Web/JavaScript/Reference/Statements/function",
+      switch: "en-US/docs/Web/JavaScript/Reference/Statements/switch",
+      break: "en-US/docs/Web/JavaScript/Reference/Statements/break",
+      continue: "en-US/docs/Web/JavaScript/Reference/Statements/continue",
+      try: "en-US/docs/Web/JavaScript/Reference/Statements/try...catch",
+      catch: "en-US/docs/Web/JavaScript/Reference/Statements/try...catch",
+      throw: "en-US/docs/Web/JavaScript/Reference/Statements/throw",
+      new: "en-US/docs/Web/JavaScript/Reference/Operators/new",
+      typeof: "en-US/docs/Web/JavaScript/Reference/Operators/typeof",
+      instanceof: "en-US/docs/Web/JavaScript/Reference/Operators/instanceof",
+
+      // Literals & special values
+      true: "en-US/docs/Web/JavaScript/Reference/Lexical_grammar#boolean_literals",
+      false: "en-US/docs/Web/JavaScript/Reference/Lexical_grammar#boolean_literals",
+      null: "en-US/docs/Web/JavaScript/Reference/Operators/null",
+      undefined: "en-US/docs/Web/JavaScript/Reference/Global_Objects/undefined",
+
+      // Global functions & built-ins
+      alert: "en-US/docs/Web/API/Window/alert",
+      prompt: "en-US/docs/Web/API/Window/prompt",
+      confirm: "en-US/docs/Web/API/Window/confirm",
+      "console.log": "en-US/docs/Web/API/console/log_static",
+      parseInt: "en-US/docs/Web/JavaScript/Reference/Global_Objects/parseInt",
+      parseFloat: "en-US/docs/Web/JavaScript/Reference/Global_Objects/parseFloat",
+      isNaN: "en-US/docs/Web/JavaScript/Reference/Global_Objects/isNaN",
+      Number: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Number",
+      String: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String",
+      Boolean: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean",
+      Array: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Array",
+      "Array.from": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/from",
+      "Object.keys": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/keys",
+      Date: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Date",
+      JSON: "en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON",
+
+      // Math
+      Math: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math",
+      "Math.abs": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/abs",
+      "Math.ceil": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/ceil",
+      "Math.floor": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/floor",
+      "Math.max": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/max",
+      "Math.min": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/min",
+      "Math.pow": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/pow",
+      "Math.random": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random",
+      "Math.round": "en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/round",
+
+      // String & Array methods
+      indexOf: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/indexOf",
+      toUpperCase: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/toUpperCase",
+      toLowerCase: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/toLowerCase",
+      trim: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/trim",
+      includes: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/includes",
+      match: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/match",
+      split: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/split",
+      substring: "en-US/docs/Web/JavaScript/Reference/Global_Objects/String/substring",
+      forEach: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach",
+
+      // DOM, Window & Storage APIs
+      "document.querySelector": "en-US/docs/Web/API/Document/querySelector",
+      "document.querySelectorAll": "en-US/docs/Web/API/Document/querySelectorAll",
+      "document.createElement": "en-US/docs/Web/API/Document/createElement",
+      "document.write": "en-US/docs/Web/API/Document/write",
+      "document.currentScript.parentElement.appendChild": "en-US/docs/Web/API/Document/currentScript",
+      querySelector: "en-US/docs/Web/API/Element/querySelector",
+      querySelectorAll: "en-US/docs/Web/API/Element/querySelectorAll",
+      appendChild: "en-US/docs/Web/API/Node/appendChild",
+      append: "en-US/docs/Web/API/Element/append",
+      replaceChildren: "en-US/docs/Web/API/Element/replaceChildren",
+      addEventListener: "en-US/docs/Web/API/EventTarget/addEventListener",
+      "window.addEventListener": "en-US/docs/Web/API/EventTarget/addEventListener",
+      add: "en-US/docs/Web/API/DOMTokenList/add",
+      closest: "en-US/docs/Web/API/Element/closest",
+      focus: "en-US/docs/Web/API/HTMLElement/focus",
+      getAttribute: "en-US/docs/Web/API/Element/getAttribute",
+      setAttribute: "en-US/docs/Web/API/Element/setAttribute",
+      preventDefault: "en-US/docs/Web/API/Event/preventDefault",
+      createObjectURL: "en-US/docs/Web/API/URL/createObjectURL_static",
+      revokeObjectURL: "en-US/docs/Web/API/URL/revokeObjectURL_static",
+      "localStorage.getItem": "en-US/docs/Web/API/Storage/getItem",
+      "localStorage.setItem": "en-US/docs/Web/API/Storage/setItem",
+
+      // Date methods
+      getDate: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/getDate",
+      getFullYear: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/getFullYear",
+      getMonth: "en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/getMonth",
+    };
+
+    function buildJsManualUrl(rawName, mode) {
+      const clean = String(rawName || "").trim();
+      const normalizedKey = clean.replace(/\s*\(.*\)$/, "").trim();
+      const lowerKey = normalizedKey.toLowerCase();
+
+      // Explicit override table (case-sensitive match first, then lowercase fallback)
+      const mappedPath = JS_MDN_PATHS[normalizedKey] || JS_MDN_PATHS[lowerKey];
+      if (mappedPath) {
+        return `https://developer.mozilla.org/${mappedPath}`;
+      }
+
+      // Class.method or Object.method notation (e.g., Math.floor -> Global_Objects/Math/floor)
+      const memberMatch = normalizedKey.match(/^([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*)$/);
+      if (memberMatch) {
+        const [, host, member] = memberMatch;
+        if (host === "Math" || host === "JSON" || host === "Number" || host === "String" || host === "Array" || host === "Object" || host === "Date") {
+          return `https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/${host}/${encodeURIComponent(member)}`;
+        }
+        if (host === "document") {
+          return `https://developer.mozilla.org/en-US/docs/Web/API/Document/${encodeURIComponent(member)}`;
+        }
+        if (host === "window") {
+          return `https://developer.mozilla.org/en-US/docs/Web/API/Window/${encodeURIComponent(member)}`;
+        }
+        if (host === "localStorage" || host === "sessionStorage") {
+          return `https://developer.mozilla.org/en-US/docs/Web/API/Storage/${encodeURIComponent(member)}`;
+        }
+      }
+
+      // Keywords / statements fallback vs global/API search fallback
+      if (mode === "keywords") {
+        return `https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/${encodeURIComponent(lowerKey)}`;
+      }
+
+      return `https://developer.mozilla.org/en-US/search?q=${encodeURIComponent(clean)}`;
+    }
+
+    function getdocEntry(name, mode = "functions") {
       const raw = String(name || "").trim();
       const lower = raw.toLowerCase();
       const shortLower = lower.split("\\").pop();
-      const found = PHP_EXAM_DOCS[lower] || PHP_EXAM_DOCS[shortLower];
+      const found = PHP_EXAM_DOCS.php[lower] || PHP_EXAM_DOCS.php[shortLower];
       const manualUrl = buildPhpManualUrl(raw, mode);
 
       if (found) {
@@ -3751,12 +4351,43 @@
       const isKw = mode === "keywords";
       return {
         summary: isKw
-          ? `Konstrukcja językowa / słowo kluczowe PHP (${raw}).`
-          : `Funkcja PHP (${raw}()) — sprawdź dokumentację php.net po szczegóły parametrów.`,
-        tip: "Kliknij link do php.net, aby zobaczyć pełny opis.",
+          ? `Konstrukcja językowa / słowo kluczowe ${getPrettyLanguage()} (${raw}).`
+          : `Funkcja ${getPrettyLanguage()} (${raw}()) - sprawdź dokumentację po szczegóły parametrów.`,
+        tip: `Kliknij link do dokumentacji, aby zobaczyć pełny opis.`,
         code: isKw ? `// Przykład: ${raw}\n${raw};` : `$wynik = ${raw}();`,
         manualUrl,
       };
+    }
+
+    function getJSDocEntry(name, mode = "functions") {
+      const raw = String(name || "").trim();
+      const found = PHP_EXAM_DOCS.javascript[raw] || PHP_EXAM_DOCS.javascript[raw] || PHP_EXAM_DOCS.javascript[raw.toLowerCase()];
+      const manualUrl = buildJsManualUrl(raw, mode); // TODO: add this.
+
+      if (found) {
+        const resolveField = (val) => (typeof val === "function" ? val() : val);
+        return {
+          summary: resolveField(found.summary),
+          tip: resolveField(found.tip),
+          code: resolveField(found.code),
+          manualUrl,
+        };
+      }
+
+      const isKw = mode === "keywords";
+      return {
+        summary: isKw
+          ? `Konstrukcja językowa / słowo kluczowe ${getPrettyLanguage()} (${raw}).`
+          : `Funkcja ${getPrettyLanguage()} (${raw}()) - sprawdź dokumentację po szczegóły parametrów.`,
+        tip: `Kliknij link do dokumentacji, aby zobaczyć pełny opis.`,
+        code: isKw ? `// Przykład: ${raw}\n${raw};` : `$wynik = ${raw}();`,
+        manualUrl,
+      };
+    }
+
+    function getDocEntry(){
+      let doc = state.lang == "php" ? getdocEntry(phpRefState.currentName, phpRefState.mode) : state.lang == "javascript" ? getJSDocEntry(phpRefState.currentName, phpRefState.mode) : null;
+      return doc;
     }
 
     function renderPhpReference(selectedName, stateRef = state, filteredItems = []) {
@@ -3767,20 +4398,20 @@
 
       let accentColor = getModeAccent();
 
-      const inlineCard = document.getElementById("phpDocInlineCard");
+      const inlineCard = document.getElementById("docInlineCard");
       setTripleAccentColor(inlineCard, [`bg-${accentColor}-950/30`, `border-${accentColor}-500/25`], 
         ["bg-amber-950/30", "bg-indigo-950/30", "bg-emerald-950/30", "border-amber-500/25", "border-indigo-500/25", "border-emerald-500/25"])
 
-      const inlineTag = document.getElementById("phpDocInlineTag");
+      const inlineTag = document.getElementById("docInlineTag");
       setTripleAccentColor(inlineTag, [`text-${accentColor}-300`], ["text-amber-300", "text-indigo-300", "text-emerald-300"])
 
-      const openPhpDocEl = document.getElementById("openPhpDocModalBtn");
-      setTripleAccentColor(openPhpDocEl, [`bg-${accentColor}-600/80`, `hover:bg-${accentColor}-500`],
+      const opendocEl = document.getElementById("opendocModalBtn");
+      setTripleAccentColor(opendocEl, [`bg-${accentColor}-600/80`, `hover:bg-${accentColor}-500`],
         ["bg-amber-600/80", "bg-indigo-600/80", "bg-emerald-600/80", "hover:bg-amber-500", "hover:bg-indigo-500", "hover:bg-emerald-500"])
 
-      const inlineSummary = document.getElementById("phpDocInlineSummary");
-      const inlineCode = document.getElementById("phpDocInlineCode");
-      const manualLink = document.getElementById("phpDocManualLink");
+      const inlineSummary = document.getElementById("docInlineSummary");
+      const inlineCode = document.getElementById("docInlineCode");
+      const manualLink = document.getElementById("docManualLink");
 
       if (!selectedName) {
         if (inlineSummary) {
@@ -3792,61 +4423,82 @@
         return;
       }
 
-      const doc = getPhpDocEntry(selectedName, mode);
-      if (inlineSummary) inlineSummary.textContent = doc.summary;
-      if (inlineCode) {
+      let doc = getDocEntry();
+      if (inlineSummary) inlineSummary.textContent = doc != null ? doc.summary : `Nie znaleziono dokumentacji \"${selectedName}\" dla języka ${getPrettyLanguage()}`;
+      if (inlineCode && doc) {
         if (inlineCode.parentElement) inlineCode.parentElement.classList.remove("hidden");
-        highlightPhpCodeElement(inlineCode, doc.code);
+        state.lang == "php" ? highlightPhpCodeElement(inlineCode, doc.code) : highlightJsCodeElement(inlineCode, doc.code);
+      }else {
+        inlineCode.parentElement.classList.add("hidden");
       }
-      if (manualLink) manualLink.href = doc.manualUrl;
+      if (manualLink && doc){ 
+        manualLink.classList.remove("hidden");
+        manualLink.href = doc.manualUrl;
+        manualLink.textContent = state.lang == "php" ? "php.net ↗" : state.lang == "javascript" ? "MDN docs ↗" : "Docs ↗"
+      }
+      else{
+        manualLink.classList.add("hidden");
+      }
 
-      const modal = document.getElementById("phpDocModal");
+      const modal = document.getElementById("docModal");
       if (modal && !modal.classList.contains("hidden")) {
-        populatePhpDocModal();
+        populatedocModal(doc);
       }
     }
 
-    function populatePhpDocModal() {
+    function populatedocModal(doc) {
       const name = phpRefState.currentName;
       if (!name) return;
 
-      const doc = getPhpDocEntry(name, phpRefState.mode);
       const idx = phpRefState.items.findIndex((i) => i.name === name);
       const total = phpRefState.items.length;
 
       let accentColor = getModeAccent();
-      setTripleAccentColor(document.getElementById("phpDocModalKind"), 
+      setTripleAccentColor(document.getElementById("docModalKind"), 
         [`bg-${accentColor}-500/15`, `text-${accentColor}-300`, `border-${accentColor}-500/30`],
         ["bg-amber-500/15", "text-amber-300", "border-amber-500/30", 
         "bg-indigo-500/15", "text-indigo-300", "border-indigo-500/30", 
         "bg-emerald-500/15", "text-emerald-300", "border-emerald-500/30"]
       );
 
-      document.getElementById("phpDocModalKind").textContent =
-        phpRefState.mode === "all" ? "SŁOWA KLUCZOWE I FUNKCJE" : (phpRefState.mode === "keywords" ? "SŁOWO KLUCZOWE" : "FUNKCJA");
-      document.getElementById("phpDocModalPosition").textContent =
-        idx >= 0 ? `${idx + 1} / ${total}` : "";
-      document.getElementById("phpDocModalTitle").textContent = name;
-      document.getElementById("phpDocModalDescLabel").textContent = "Do czego służy";
-      document.getElementById("phpDocModalDesc").textContent = doc.summary;
-      document.getElementById("phpDocModalTipBox").textContent = `💡 ${doc.tip}`;
-      document.getElementById("phpDocModalCodeLabel").textContent = "Przykład z egzaminu";
-      highlightPhpCodeElement(document.getElementById("phpDocModalCode"), doc.code);
-      document.getElementById("phpDocModalNavHint").textContent =
-        "Wskazówka: Użyj strzałek ← / → aby przełączać elementy, Esc aby zamknąć.";
-      document.getElementById("closePhpDocModalBtn").textContent = "Zamknij";
+      const contentEl = document.getElementById("docModalContent");
+      const emptyEl = document.getElementById("docModalEmpty");
+      if(doc == null){
+        const emptyHintEl = document.getElementById("docModalEmptyHint");
+        contentEl.classList.add("hidden");
+        emptyEl.classList.remove("hidden");
+        emptyHintEl.textContent = `Brak przygotowanej dokumentacji lub przykładu egzaminacyjnego dla "${name}".`
+        return;
+      }
 
-      const extLink = document.getElementById("phpDocModalExternalLink");
+      contentEl.classList.remove("hidden");
+      emptyEl.classList.add("hidden");
+      
+      document.getElementById("docModalKind").textContent =
+        phpRefState.mode === "all" ? "SŁOWA KLUCZOWE I FUNKCJE" : (phpRefState.mode === "keywords" ? "SŁOWO KLUCZOWE" : "FUNKCJA");
+      document.getElementById("docModalPosition").textContent =
+        idx >= 0 ? `${idx + 1} / ${total}` : "";
+      document.getElementById("docModalTitle").textContent = name;
+      document.getElementById("docModalDescLabel").textContent = "Do czego służy";
+      document.getElementById("docModalDesc").textContent = doc.summary;
+      document.getElementById("docModalTipBox").textContent = `💡 ${doc.tip}`;
+      document.getElementById("docModalCodeLabel").textContent = "Przykład z egzaminu";
+      state.lang == "php" ? highlightPhpCodeElement(document.getElementById("docModalCode"), doc.code) : highlightJsCodeElement(document.getElementById("docModalCode"), doc.code);
+      document.getElementById("docModalNavHint").textContent =
+        "Wskazówka: Użyj strzałek ← / → aby przełączać elementy, Esc aby zamknąć.";
+      document.getElementById("closedocModalBtn").textContent = "Zamknij";
+
+      const extLink = document.getElementById("docModalExternalLink");
       setTripleAccentColor(extLink, [`text-${accentColor}-400`, `hover:text-${accentColor}-300`], 
       [`text-indigo-400`, `hover:text-indigo-300`,`text-amber-400`, `hover:text-amber-300`,`text-emerald-400`, `hover:text-emerald-300`])
       extLink.href = doc.manualUrl;
-      extLink.textContent = "Dokumentacja PHP.net ↗";
+      extLink.textContent = `Dokumentacja ${getPrettyLanguage()} ↗`;
 
-      const copyBtn = document.getElementById("copyPhpDocCodeBtn");
+      const copyBtn = document.getElementById("copydocCodeBtn");
       copyBtn.textContent = "Kopiuj kod";
     }
 
-    function stepPhpDocModal(delta) {
+    function stepdocModal(delta) {
       if (!phpRefState.items.length) return;
       const currentIdx = phpRefState.items.findIndex((i) => i.name === phpRefState.currentName);
       const nextIdx =
@@ -3871,7 +4523,7 @@
          for the currently selected function/keyword.
        - `j` / `k` (or `ArrowDown` / `ArrowUp` outside inputs/modals): Move
          selection up/down across visible ranking rows.
-       - `Escape`: Close open modals (#phpDocModal, #setDetailModal,
+       - `Escape`: Close open modals (#docModal, #setDetailModal,
          #jsonGateModal when dataset loaded) or blur/clear search if focused.
      ========================================================================== -->
   <script>
@@ -3894,7 +4546,7 @@
      * Returns true if any blocking modal is currently visible.
      */
     function getOpenModalElement() {
-      const modalIds = ["phpDocModal", "setDetailModal", "jsonGateModal"];
+      const modalIds = ["docModal", "setDetailModal", "jsonGateModal"];
       for (const id of modalIds) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains("hidden")) {
@@ -3920,12 +4572,12 @@
         }
       }
 
-      if (typeof openPhpDocModal === "function") {
-        openPhpDocModal(targetName);
+      if (typeof opendocModal === "function") {
+        opendocModal(targetName);
         return true;
       }
 
-      const expandBtn = document.getElementById("openPhpDocModalBtn");
+      const expandBtn = document.getElementById("opendocModalBtn");
       if (expandBtn && !expandBtn.disabled) {
         expandBtn.click();
         return true;
@@ -4012,10 +4664,10 @@
 
         // Escape: close top modal or exit/clear search input
         if (e.key === "Escape") {
-          const docModal = document.getElementById("phpDocModal");
+          const docModal = document.getElementById("docModal");
           if (docModal && !docModal.classList.contains("hidden")) {
             e.preventDefault();
-            const closeDocBtn = document.getElementById("closePhpDocModalBtn");
+            const closeDocBtn = document.getElementById("closedocModalBtn");
             if (closeDocBtn) closeDocBtn.click();
             else docModal.classList.add("hidden");
             return;
